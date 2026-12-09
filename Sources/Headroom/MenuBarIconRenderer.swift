@@ -60,7 +60,7 @@ struct MenuBarIconRenderer {
         let summaries = snapshot.vendorSummaries
         let count = max(1, summaries.count)
         let diameter: CGFloat = 24
-        let strokeWidth = diameter * 2.6 / 16
+        let strokeWidth: CGFloat = 2.73
         let logoSize = diameter * 10 / 16
         let innerDiameter = diameter - 2 * strokeWidth
         let gap: CGFloat = 3.5
