@@ -24,7 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 await model.refresh(forceLive: false).value
                 await model.refreshSpeed(forceSync: false).value
                 try? await Task.sleep(for: .milliseconds(250))
-                if let img = controller.snapshotPanelImage(darkMode: true),
+                if let img = controller.snapshotPanelImage(darkMode: !CommandLine.arguments.contains("--light")),
                    let tiff = img.tiffRepresentation,
                    let rep = NSBitmapImageRep(data: tiff),
                    let png = rep.representation(using: .png, properties: [:]) {

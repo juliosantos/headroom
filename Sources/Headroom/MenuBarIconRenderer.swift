@@ -1,8 +1,10 @@
 import AppKit
 import HeadroomCore
 
-enum MenuBarIconRenderer {
-    static func usageNSColor(used: Double, reserved: Bool = false) -> NSColor {
+struct MenuBarIconRenderer {
+    let preferences: HeadroomPreferences
+
+    private func gaugeColor(used: Double, reserved: Bool = false) -> NSColor {
         if reserved { return NSColor(srgbRed: 0.58, green: 0.58, blue: 0.64, alpha: 0.9) }
         if used >= 90 { return NSColor(srgbRed: 1.00, green: 0.35, blue: 0.37, alpha: 1.0) }
         if used >= 75 { return NSColor(srgbRed: 1.00, green: 0.66, blue: 0.22, alpha: 1.0) }
@@ -10,7 +12,7 @@ enum MenuBarIconRenderer {
         return NSColor(srgbRed: 0.23, green: 0.82, blue: 0.52, alpha: 1.0)
     }
 
-    static func render(snapshot: HeadroomSnapshot, preferences: HeadroomPreferences) -> NSImage {
+    func render(snapshot: HeadroomSnapshot) -> NSImage {
         let semantic = preferences.useSemanticColors
         let displayMode = preferences.displayMode
         switch preferences.iconMode {
@@ -41,21 +43,37 @@ enum MenuBarIconRenderer {
         }
     }
 
-    private static func renderVendorRings(snapshot: HeadroomSnapshot, semantic: Bool, displayMode: UsageDisplayMode) -> NSImage {
+    private static let providerLogos: [VendorKind: CGImage] = {
+        var images: [VendorKind: CGImage] = [:]
+        for vendor in VendorKind.allCases {
+            let resource = vendor.rawValue
+            let url = Bundle.main.url(forResource: resource, withExtension: "svg", subdirectory: "ProviderLogos")
+                ?? Bundle.module.url(forResource: resource, withExtension: "svg", subdirectory: "ProviderLogos")
+            if let url, let image = NSImage(contentsOf: url) {
+                images[vendor] = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+            }
+        }
+        return images
+    }()
+
+    private func renderVendorRings(snapshot: HeadroomSnapshot, semantic: Bool, displayMode: UsageDisplayMode) -> NSImage {
         let summaries = snapshot.vendorSummaries
         let count = max(1, summaries.count)
-        let d: CGFloat = 11.5
+        let diameter: CGFloat = 24
+        let strokeWidth = diameter * 2.6 / 16
+        let logoSize = diameter * 10 / 16
+        let innerDiameter = diameter - 2 * strokeWidth
         let gap: CGFloat = 3.5
         let pad: CGFloat = 2.0
-        let width = pad * 2 + CGFloat(count) * d + CGFloat(max(0, count - 1)) * gap
-        let size = NSSize(width: width, height: 18)
+        let width = pad * 2 + CGFloat(count) * diameter + CGFloat(max(0, count - 1)) * gap
+        let size = NSSize(width: width, height: diameter)
 
         let image = NSImage(size: size, flipped: false) { rect in
             if summaries.isEmpty {
                 drawRing(
                     center: NSPoint(x: rect.midX, y: rect.midY),
-                    diameter: d,
-                    lineWidth: 2.1,
+                    diameter: diameter,
+                    lineWidth: strokeWidth,
                     fraction: nil,
                     color: semantic ? NSColor.secondaryLabelColor : .black,
                     trackAlpha: 0.28
@@ -63,27 +81,49 @@ enum MenuBarIconRenderer {
                 return true
             }
             for (i, item) in summaries.enumerated() {
-                let cx = pad + d / 2 + CGFloat(i) * (d + gap)
+                let cx = pad + diameter / 2 + CGFloat(i) * (diameter + gap)
                 let color: NSColor = semantic
-                    ? (item.usedPercent.map { usageNSColor(used: $0, reserved: item.isReserved) } ?? .secondaryLabelColor)
-                    : .black
+                    ? (item.usedPercent.map { gaugeColor(used: $0, reserved: item.isReserved) } ?? .secondaryLabelColor)
+                    : .labelColor
                 let fraction = item.usedPercent.map { displayMode.displayPercent(fromUsed: $0) / 100.0 }
                 drawRing(
                     center: NSPoint(x: cx, y: rect.midY),
-                    diameter: d,
-                    lineWidth: 2.2,
+                    diameter: diameter,
+                    lineWidth: strokeWidth,
                     fraction: fraction,
                     color: color,
                     trackAlpha: semantic ? 0.24 : 0.28
                 )
+                if let logo = Self.providerLogos[item.vendor], let context = NSGraphicsContext.current?.cgContext {
+                    let disc = CGRect(
+                        x: cx - innerDiameter / 2, y: rect.midY - innerDiameter / 2,
+                        width: innerDiameter, height: innerDiameter
+                    )
+                    context.saveGState()
+                    context.setFillColor(NSColor.black.cgColor)
+                    context.fillEllipse(in: disc)
+                    // The artwork has its own optical padding inside this square.
+                    let logoRect = CGRect(x: cx - logoSize / 2, y: rect.midY - logoSize / 2,
+                                          width: logoSize, height: logoSize)
+                    if semantic {
+                        context.interpolationQuality = .high
+                        context.draw(logo, in: logoRect)
+                    } else {
+                        context.clip(to: logoRect, mask: logo)
+                        context.setFillColor(NSColor.white.cgColor)
+                        context.fill(logoRect)
+                    }
+                    context.restoreGState()
+                }
             }
             return true
         }
-        image.isTemplate = !semantic
+        // A template would flatten the logo and black disc into one silhouette.
+        image.isTemplate = !semantic && summaries.isEmpty
         return image
     }
 
-    private static func renderMicroGrid(snapshot: HeadroomSnapshot, semantic: Bool, displayMode: UsageDisplayMode) -> NSImage {
+    private func renderMicroGrid(snapshot: HeadroomSnapshot, semantic: Bool, displayMode: UsageDisplayMode) -> NSImage {
         let size = NSSize(width: 18, height: 18)
         let top = snapshot.topFourSeats
         let d: CGFloat = 6.8
@@ -96,7 +136,7 @@ enum MenuBarIconRenderer {
                     let seat = top[idx]
                     let used = seat.reading.primaryUsedPercent
                     let color: NSColor = semantic
-                        ? (used.map { usageNSColor(used: $0, reserved: seat.score.isReserved) } ?? .secondaryLabelColor)
+                        ? (used.map { gaugeColor(used: $0, reserved: seat.score.isReserved) } ?? .secondaryLabelColor)
                         : .black
                     let fraction = used.map { displayMode.displayPercent(fromUsed: $0) / 100.0 }
                     drawRing(
@@ -124,7 +164,7 @@ enum MenuBarIconRenderer {
         return image
     }
 
-    private static func renderSingleConcentric(snapshot: HeadroomSnapshot, semantic: Bool, displayMode: UsageDisplayMode) -> NSImage {
+    private func renderSingleConcentric(snapshot: HeadroomSnapshot, semantic: Bool, displayMode: UsageDisplayMode) -> NSImage {
         let size = NSSize(width: 18, height: 18)
         let seat = snapshot.bestSeat ?? snapshot.seats.first
         let w7 = seat?.reading.window7d?.used
@@ -134,7 +174,7 @@ enum MenuBarIconRenderer {
         let image = NSImage(size: size, flipped: false) { rect in
             let center = NSPoint(x: rect.midX, y: rect.midY)
             let outerColor: NSColor = semantic
-                ? (w7.map { usageNSColor(used: $0, reserved: isRes) } ?? .secondaryLabelColor)
+                ? (w7.map { gaugeColor(used: $0, reserved: isRes) } ?? .secondaryLabelColor)
                 : .black
             let outerFraction = w7.map { displayMode.displayPercent(fromUsed: $0) / 100.0 }
             drawRing(
@@ -146,7 +186,7 @@ enum MenuBarIconRenderer {
                 trackAlpha: 0.25
             )
             if let w5, w5.isActiveShortWindow {
-                let innerColor: NSColor = semantic ? usageNSColor(used: w5.used) : .black
+                let innerColor: NSColor = semantic ? gaugeColor(used: w5.used) : .black
                 drawRing(
                     center: center,
                     diameter: 8.6,
@@ -162,7 +202,7 @@ enum MenuBarIconRenderer {
         return image
     }
 
-    private static func renderRingPlusPercent(snapshot: HeadroomSnapshot, semantic: Bool, displayMode: UsageDisplayMode) -> NSImage {
+    private func renderRingPlusPercent(snapshot: HeadroomSnapshot, semantic: Bool, displayMode: UsageDisplayMode) -> NSImage {
         let seat = snapshot.bestSeat ?? snapshot.seats.first
         let used = seat?.reading.primaryUsedPercent
         let shown = used.map { displayMode.displayPercent(fromUsed: $0) }
@@ -178,7 +218,7 @@ enum MenuBarIconRenderer {
 
         let image = NSImage(size: size, flipped: false) { rect in
             let ringColor: NSColor = semantic
-                ? (used.map { usageNSColor(used: $0, reserved: isRes) } ?? .secondaryLabelColor)
+                ? (used.map { gaugeColor(used: $0, reserved: isRes) } ?? .secondaryLabelColor)
                 : .black
             drawRing(
                 center: NSPoint(x: 2 + ringD / 2, y: rect.midY),
@@ -195,7 +235,7 @@ enum MenuBarIconRenderer {
         return image
     }
 
-    private static func renderDualRingsPlusPercent(
+    private func renderDualRingsPlusPercent(
         snapshot: HeadroomSnapshot,
         semantic: Bool,
         displayMode: UsageDisplayMode,
@@ -271,7 +311,7 @@ enum MenuBarIconRenderer {
             var x = pad
             for (idx, item) in items.enumerated() {
                 let ringColor: NSColor = semantic
-                    ? (item.used.map { usageNSColor(used: $0, reserved: item.isReserved) } ?? .secondaryLabelColor)
+                    ? (item.used.map { gaugeColor(used: $0, reserved: item.isReserved) } ?? .secondaryLabelColor)
                     : .black
                 let fraction = item.shown.map { $0 / 100.0 }
                 if hasTitles {
@@ -314,7 +354,7 @@ enum MenuBarIconRenderer {
         return image
     }
 
-    private static func renderDualBarsPlusPercent(
+    private func renderDualBarsPlusPercent(
         snapshot: HeadroomSnapshot,
         semantic: Bool,
         displayMode: UsageDisplayMode,
@@ -383,7 +423,7 @@ enum MenuBarIconRenderer {
             var x = pad
             for (idx, item) in items.enumerated() {
                 let barColor: NSColor = semantic
-                    ? (item.used.map { usageNSColor(used: $0, reserved: item.isReserved) } ?? .secondaryLabelColor)
+                    ? (item.used.map { gaugeColor(used: $0, reserved: item.isReserved) } ?? .secondaryLabelColor)
                     : .black
                 let fraction = item.shown.map { $0 / 100.0 } ?? 0
                 if hasTitles {
@@ -427,7 +467,7 @@ enum MenuBarIconRenderer {
         return image
     }
 
-    private static func drawBar(
+    private func drawBar(
         rect: NSRect,
         fraction: Double,
         color: NSColor,
@@ -447,7 +487,7 @@ enum MenuBarIconRenderer {
         }
     }
 
-    private static func drawRing(
+    private func drawRing(
         center: NSPoint,
         diameter: CGFloat,
         lineWidth: CGFloat,

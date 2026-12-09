@@ -4,10 +4,10 @@ import SwiftUI
 struct SpeedSectionView: View {
     let model: HeadroomModel
 
-    private static let colDecodeWidth: CGFloat = 94
-    private static let colDeltaWidth: CGFloat = 54
+    private static let colDecodeWidth: CGFloat = 77
+    private static let colDeltaWidth: CGFloat = 47
     private static let colTtftWidth: CGFloat = 38
-    private static let colSparkWidth: CGFloat = 58
+    private static let colSparkWidth: CGFloat = 42
 
     var body: some View {
         if let snapshot = model.speedSnapshot, snapshot.isAvailable {
@@ -61,11 +61,11 @@ struct SpeedSectionView: View {
 
             Text("MODEL SPEED")
                 .font(.system(size: 9.5, weight: .semibold))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(HeadroomPalette.caption)
 
             Text("· 14d · \(SpeedFormatting.steps(snapshot.totalSteps)) steps")
                 .font(.system(size: 9.5).monospacedDigit())
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(HeadroomPalette.caption)
                 .lineLimit(1)
 
             Spacer(minLength: 4)
@@ -132,7 +132,7 @@ struct SpeedSectionView: View {
                 .frame(width: Self.colSparkWidth, alignment: .trailing)
         }
         .font(.system(size: 8.5, weight: .semibold).monospacedDigit())
-        .foregroundStyle(.quaternary)
+        .foregroundStyle(HeadroomPalette.caption)
         .padding(.horizontal, 16)
         .frame(height: Metrics.speedColumnHeaderHeight)
     }
@@ -179,7 +179,7 @@ private struct SpeedRowView: View {
                         .frame(width: 48, alignment: .trailing)
                         .lineLimit(1)
                     SpeedBarView(ratio: ratio)
-                        .frame(width: 40, height: 5.5)
+                        .frame(width: 24, height: 5.5)
                 }
                 .frame(width: colDecodeWidth, alignment: .leading)
 
@@ -188,7 +188,7 @@ private struct SpeedRowView: View {
 
                 Text(SpeedFormatting.ttft(summary.overall.ttftSec))
                     .font(.system(size: 10).monospacedDigit())
-                    .foregroundStyle(summary.overall.ttftSec == nil ? .quaternary : .secondary)
+                    .foregroundStyle(HeadroomPalette.caption)
                     .frame(width: colTtftWidth, alignment: .trailing)
 
                 HStack(spacing: 0) {
@@ -198,7 +198,7 @@ private struct SpeedRowView: View {
                         slots: daySlots,
                         deltaPct: summary.deltaPct
                     )
-                    .frame(width: 50, height: 13)
+                    .frame(width: 38, height: 13)
                 }
                 .frame(width: colSparkWidth, alignment: .trailing)
             }
@@ -277,11 +277,11 @@ private struct SpeedDailyDetailView: View {
                 if let r2 = summary.overall.r2 {
                     Text(String(format: "· R² %.2f", r2))
                         .font(.system(size: 9.5).monospacedDigit())
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(HeadroomPalette.caption)
                 } else {
                     Text("· \(summary.overall.method.label)")
                         .font(.system(size: 9.5))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(HeadroomPalette.caption)
                 }
 
                 Spacer(minLength: 4)
@@ -313,7 +313,7 @@ private struct SpeedDailyDetailView: View {
 
                     Text(fitLabel(row.metrics))
                         .font(.system(size: 9).monospacedDigit())
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(HeadroomPalette.caption)
                         .frame(width: 42, alignment: .trailing)
 
                     Text(SpeedFormatting.ttft(row.metrics.ttftSec))
@@ -323,7 +323,7 @@ private struct SpeedDailyDetailView: View {
 
                     Text(SpeedFormatting.steps(row.metrics.steps))
                         .font(.system(size: 9).monospacedDigit())
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(HeadroomPalette.caption)
                         .frame(width: 38, alignment: .trailing)
                 }
                 .frame(height: Metrics.speedDetailRowHeight)
@@ -333,7 +333,7 @@ private struct SpeedDailyDetailView: View {
                 HStack(spacing: 6) {
                     Text("TTFT")
                         .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(HeadroomPalette.caption)
                     ForEach(summary.contextTtft.prefix(4)) { bucket in
                         Text("\(bucket.label) \(SpeedFormatting.ttft(bucket.medianSec))")
                             .font(.system(size: 9).monospacedDigit())
@@ -443,13 +443,13 @@ private struct DeltaPill: View {
 
     private var style: (fg: Color, bg: Color) {
         guard let d = deltaPct, d.isFinite else {
-            return (.secondary.opacity(0.45), .clear)
+            return (HeadroomPalette.caption, .clear)
         }
         if d >= 5.0 {
-            return (Color(red: 0.32, green: 0.90, blue: 0.60), Color(red: 0.23, green: 0.82, blue: 0.52).opacity(0.16))
+            return (HeadroomPalette.green, Color(red: 0.23, green: 0.82, blue: 0.52).opacity(0.16))
         }
         if d <= -5.0 {
-            return (Color(red: 1.0, green: 0.48, blue: 0.48), Color(red: 1.0, green: 0.35, blue: 0.37).opacity(0.16))
+            return (HeadroomPalette.red, Color(red: 1.0, green: 0.35, blue: 0.37).opacity(0.16))
         }
         return (.secondary, .clear)
     }
@@ -483,12 +483,12 @@ private struct SpeedRowButtonStyle: ButtonStyle {
 }
 
 enum SpeedPalette {
-    static let cyan = Color(red: 0.36, green: 0.92, blue: 0.98)
-    static let green = Color(red: 0.30, green: 0.89, blue: 0.58)
-    static let gold = Color(red: 0.97, green: 0.82, blue: 0.34)
-    static let coral = Color(red: 0.95, green: 0.48, blue: 0.36)
-    static let red = Color(red: 1.0, green: 0.42, blue: 0.44)
-    static let sparkBlue = Color(red: 0.37, green: 0.68, blue: 1.0)
+    static let cyan = HeadroomPalette.cyan
+    static let green = HeadroomPalette.green
+    static let gold = HeadroomPalette.amber
+    static let coral = HeadroomPalette.coral
+    static let red = HeadroomPalette.red
+    static let sparkBlue = HeadroomPalette.blue
 
     static func barColor(ratio: Double) -> Color {
         if ratio >= 0.82 { return cyan }
@@ -500,9 +500,9 @@ enum SpeedPalette {
     static func harnessColor(_ harness: String) -> Color {
         switch harness.lowercased() {
         case "agy": return cyan
-        case "claude": return Color(red: 0.97, green: 0.65, blue: 0.30)
+        case "claude": return HeadroomPalette.amber
         case "codex": return green
-        case "omp": return Color(red: 0.72, green: 0.55, blue: 0.98)
+        case "omp": return HeadroomPalette.purple
         default: return .secondary
         }
     }

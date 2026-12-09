@@ -37,9 +37,7 @@ final class StatusItemController: NSObject {
     }
 
     func snapshotPanelImage(darkMode: Bool = true) -> NSImage? {
-        if darkMode {
-            panel.appearance = NSAppearance(named: .darkAqua)
-        }
+        panel.appearance = NSAppearance(named: darkMode ? .darkAqua : .aqua)
         panel.recordingScale = 2.0
         let h = desiredHeight(on: NSScreen.main)
         panel.setFrame(NSRect(x: 100, y: 100, width: Metrics.panelWidth, height: h), display: true)
@@ -126,7 +124,7 @@ final class StatusItemController: NSObject {
         displayItem.state = model.preferences.displayMode == .remaining ? .on : .off
         menu.addItem(displayItem)
 
-        let colorItem = NSMenuItem(title: "Semantic Colors", action: #selector(toggleSemanticColors), keyEquivalent: "")
+        let colorItem = NSMenuItem(title: "Use Color in Menu Bar", action: #selector(toggleSemanticColors), keyEquivalent: "")
         colorItem.target = self
         colorItem.state = model.preferences.useSemanticColors ? .on : .off
         menu.addItem(colorItem)
@@ -248,7 +246,7 @@ final class StatusItemController: NSObject {
     }
 
     private func updateIcon() {
-        let img = MenuBarIconRenderer.render(snapshot: model.snapshot, preferences: model.preferences)
+        let img = MenuBarIconRenderer(preferences: model.preferences).render(snapshot: model.snapshot)
         img.accessibilityDescription = "Headroom subscription usage"
         statusItem.button?.image = img
         if model.preferences.iconMode.isDualMode {

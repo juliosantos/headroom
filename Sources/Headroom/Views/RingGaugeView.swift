@@ -3,11 +3,11 @@ import SwiftUI
 
 enum UsageTint {
     static func color(used: Double, reserved: Bool = false) -> Color {
-        if reserved { return Color(red: 0.62, green: 0.62, blue: 0.68) }
-        if used >= 90 { return Color(red: 1.00, green: 0.35, blue: 0.37) }
-        if used >= 75 { return Color(red: 1.00, green: 0.66, blue: 0.22) }
-        if used >= 45 { return Color(red: 0.28, green: 0.62, blue: 1.00) }
-        return Color(red: 0.23, green: 0.82, blue: 0.52)
+        if reserved { return HeadroomPalette.caption }
+        if used >= 90 { return HeadroomPalette.red }
+        if used >= 75 { return HeadroomPalette.amber }
+        if used >= 45 { return HeadroomPalette.blue }
+        return HeadroomPalette.green
     }
 }
 
@@ -32,7 +32,7 @@ struct RingGaugeView: View {
     var body: some View {
         ZStack {
             Circle()
-                .stroke(Color.primary.opacity(0.14), lineWidth: lineWidth)
+                .stroke(Color.primary.opacity(0.24), lineWidth: lineWidth)
             if fraction > 0 {
                 Circle()
                     .trim(from: 0, to: fraction)

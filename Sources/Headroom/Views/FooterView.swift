@@ -7,34 +7,14 @@ struct FooterView: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Button {
-                model.copyBestSeatCommand()
-            } label: {
-                HStack(spacing: 6) {
-                    if let banner = model.copiedBanner {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(Color(red: 0.23, green: 0.82, blue: 0.52))
-                        Text(banner)
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                    } else {
-                        Text("Copy best seat command (⌘C)")
-                            .font(.system(size: 12))
-                            .foregroundStyle(.primary.opacity(0.85))
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
-                .padding(.horizontal, 8)
-                .contentShape(Rectangle())
+            if let banner = model.copiedBanner {
+                Label(banner, systemImage: "checkmark.circle.fill")
+                    .font(.system(size: 12, weight: .medium))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .padding(.leading, 8)
             }
-            .buttonStyle(FooterButtonStyle())
-            .keyboardShortcut("c")
-            .disabled(model.snapshot.seats.isEmpty)
+            Spacer(minLength: 0)
 
             Button {
                 model.showingSettings.toggle()

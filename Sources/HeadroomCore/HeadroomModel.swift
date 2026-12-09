@@ -359,11 +359,6 @@ public final class HeadroomModel {
         showCopiedBanner("Copied: \(seat.reading.command)")
     }
 
-    public func copyBestSeatCommand() {
-        guard let seat = snapshot.bestSeat ?? snapshot.seats.first else { return }
-        copySeatCommand(seat)
-    }
-
     public func handleKey(_ key: PanelKey) -> Bool {
         switch key {
         case .escape:
@@ -382,12 +377,9 @@ public final class HeadroomModel {
             moveFocus(delta: 1)
             return true
         case .confirm:
-            guard !showingSettings else { return false }
-            if let focusedSeatID, let seat = snapshot.seats.first(where: { $0.id == focusedSeatID }) {
-                copySeatCommand(seat)
-                return true
-            }
-            copyBestSeatCommand()
+            guard !showingSettings, let focusedSeatID,
+                  let seat = snapshot.seats.first(where: { $0.id == focusedSeatID }) else { return false }
+            copySeatCommand(seat)
             return true
         }
     }

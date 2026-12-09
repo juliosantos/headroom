@@ -9,13 +9,14 @@ struct HeadroomRootView: View {
             HeaderView(model: model)
                 .frame(height: Metrics.headerHeight)
             Separator()
-            MatrixView(model: model)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay {
-                    if model.showingSettings {
-                        SettingsSheetView(model: model)
-                    }
+            Group {
+                if model.showingSettings {
+                    SettingsSheetView(model: model)
+                } else {
+                    MatrixView(model: model)
                 }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             Separator()
             FooterView(model: model)
                 .frame(height: Metrics.footerHeight)
