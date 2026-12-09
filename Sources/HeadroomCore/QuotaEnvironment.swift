@@ -805,6 +805,9 @@ public struct NativeQuotaEnvironment: QuotaEnvironment {
            let cached = QuotaParsers.parseCodexCacheJSON(cacheData, now: now) {
             readings.append(cached)
         }
+        // Recent Codex builds log `rate_limits` with null windows in session rollouts. Those entries
+        // carry no usage, so they must not make the data look fresh and suppress the live query.
+        readings.removeAll { $0.windows.isEmpty && $0.limitReached == nil }
         readings.sort { $0.timestamp < $1.timestamp }
 
         let latestAge = readings.last.map { max(0, now - $0.timestamp) } ?? .infinity
@@ -900,6 +903,9 @@ public struct NativeQuotaEnvironment: QuotaEnvironment {
         killTimer.resume()
         defer {
             killTimer.cancel()
+            // Keep stdin open until the reply arrives: current app-server builds shut down on EOF
+            // before answering queued requests.
+            try? stdinPipe.fileHandleForWriting.close()
             if proc.isRunning { proc.terminate() }
             proc.waitUntilExit()
         }
@@ -907,7 +913,6 @@ public struct NativeQuotaEnvironment: QuotaEnvironment {
         if let reqData = requests.data(using: .utf8) {
             try? stdinPipe.fileHandleForWriting.write(contentsOf: reqData)
         }
-        try? stdinPipe.fileHandleForWriting.close()
 
         let handle = stdoutPipe.fileHandleForReading
         var buffer = Data()
@@ -1109,8 +1114,19 @@ public struct NativeQuotaEnvironment: QuotaEnvironment {
             let path = "\(dir)/\(name)"
             if fm.isExecutableFile(atPath: path) { return path }
         }
+        for path in Self.bundledExecutables[name] ?? [] where fm.isExecutableFile(atPath: path) {
+            return path
+        }
         return nil
     }
+
+    /// CLIs shipped inside desktop apps, used when nothing is on PATH (e.g. Codex from the ChatGPT app).
+    private static let bundledExecutables: [String: [String]] = [
+        "codex": [
+            "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
+            "/Applications/Codex.app/Contents/Resources/codex",
+        ],
+    ]
 
     private func standardEnvironment() -> [String: String] {
         var env = ProcessInfo.processInfo.environment
