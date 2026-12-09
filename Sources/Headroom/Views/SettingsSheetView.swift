@@ -63,7 +63,7 @@ struct SettingsSheetView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("ALWAYS-ON MENU BAR ICON")
                         .font(.system(size: 9.5, weight: .semibold))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(HeadroomPalette.caption)
                     ForEach(MenuBarIconMode.allCases) { mode in
                         iconModeRow(mode)
                         if mode.isDualMode && model.preferences.iconMode == mode {
@@ -90,7 +90,7 @@ struct SettingsSheetView: View {
                 }
 
                 HStack {
-                    Toggle("Semantic colors in menu bar", isOn: semanticBinding)
+                    Toggle("Use color in menu bar", isOn: semanticBinding)
                         .toggleStyle(.switch)
                         .controlSize(.small)
                         .font(.system(size: 12))
@@ -265,7 +265,7 @@ struct SettingsSheetView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("ADD SUBSCRIPTION")
                 .font(.system(size: 9.5, weight: .semibold))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(HeadroomPalette.caption)
 
             HStack(spacing: 6) {
                 Picker("", selection: $newVendor) {
@@ -342,15 +342,9 @@ struct SettingsSheetView: View {
 
     private func iconModeRow(_ mode: MenuBarIconMode) -> some View {
         let selected = model.preferences.iconMode == mode
-        let previewPrefs = HeadroomPreferences(
-            iconMode: mode,
-            useSemanticColors: model.preferences.useSemanticColors,
-            refreshCadence: model.preferences.refreshCadence,
-            displayMode: model.preferences.displayMode,
-            dualSeatIDs: model.preferences.dualSeatIDs,
-            dualSeatTitles: model.preferences.dualSeatTitles
-        )
-        let preview = MenuBarIconRenderer.render(snapshot: model.snapshot, preferences: previewPrefs)
+        var previewPrefs = model.preferences
+        previewPrefs.iconMode = mode
+        let preview = MenuBarIconRenderer(preferences: previewPrefs).render(snapshot: model.snapshot)
 
         return Button {
             model.preferences.iconMode = mode
@@ -366,7 +360,7 @@ struct SettingsSheetView: View {
                     Text(mode.subtitle)
                         .font(.system(size: 9.5))
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
                 }
                 Spacer(minLength: 4)
                 Image(nsImage: preview)

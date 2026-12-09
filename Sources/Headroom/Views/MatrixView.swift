@@ -4,9 +4,9 @@ import SwiftUI
 struct MatrixView: View {
     let model: HeadroomModel
 
-    private static let col5hWidth: CGFloat = 90
-    private static let col7dWidth: CGFloat = 92
-    private static let colScoreWidth: CGFloat = 72
+    private static let col5hWidth: CGFloat = 66
+    private static let col7dWidth: CGFloat = 68
+    private static let colScoreWidth: CGFloat = 62
 
     var body: some View {
         if model.snapshot.seats.isEmpty && !model.hasSpeedData {
@@ -70,7 +70,7 @@ struct MatrixView: View {
                 .help("Projected 7-day % unused at reset at \(Int(model.config.dailyPacePct.rounded()))%/day (★ includes preference/weight)")
         }
         .font(.system(size: 9.5, weight: .semibold))
-        .foregroundStyle(.tertiary)
+        .foregroundStyle(HeadroomPalette.caption)
         .padding(.horizontal, 16)
         .frame(height: Metrics.columnHeaderHeight)
     }
@@ -79,13 +79,13 @@ struct MatrixView: View {
         VStack(spacing: 6) {
             Image(systemName: "gauge.with.dots.needle.0percent")
                 .font(.system(size: 22))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(HeadroomPalette.caption)
             Text("No Claude, Codex, or Antigravity caches found")
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(HeadroomPalette.caption)
             Text("Press ⌘R to query installed CLIs live, or run a session once.")
                 .font(.system(size: 11))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(HeadroomPalette.caption)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(20)
@@ -125,7 +125,7 @@ private struct SeatRowView: View {
                         .truncationMode(.tail)
                     Text(subtitleText)
                         .font(.system(size: 9.5))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(HeadroomPalette.caption)
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
@@ -173,13 +173,13 @@ private struct SeatRowView: View {
                         .foregroundStyle(.primary)
                     Text(UsageFormatting.countdown(until: window.resetsAt, now: now))
                         .font(.system(size: 9).monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(HeadroomPalette.caption)
                 }
             }
         } else {
             Text("—")
                 .font(.system(size: 11).monospacedDigit())
-                .foregroundStyle(.quaternary)
+                .foregroundStyle(HeadroomPalette.caption)
                 .padding(.leading, 4)
         }
     }
@@ -217,23 +217,23 @@ private struct ScorePill: View {
 
     private var colors: (fg: Color, bg: Color) {
         if isBest {
-            return (Color(red: 0.32, green: 0.90, blue: 0.60), Color(red: 0.23, green: 0.82, blue: 0.52).opacity(0.18))
+            return (HeadroomPalette.green, Color(red: 0.23, green: 0.82, blue: 0.52).opacity(0.18))
         }
         switch score {
         case let .available(_, raw):
             if raw >= 1 {
-                return (Color(red: 0.55, green: 0.78, blue: 1.0), Color(red: 0.28, green: 0.62, blue: 1.0).opacity(0.15))
+                return (HeadroomPalette.blue, Color(red: 0.28, green: 0.62, blue: 1.0).opacity(0.15))
             } else if raw <= -1 {
-                return (Color(red: 1.0, green: 0.60, blue: 0.48), Color(red: 1.0, green: 0.38, blue: 0.35).opacity(0.15))
+                return (HeadroomPalette.red, Color(red: 1.0, green: 0.38, blue: 0.35).opacity(0.15))
             }
-            return (.secondary, Color.primary.opacity(0.08))
+            return (HeadroomPalette.caption, Color.primary.opacity(0.08))
         case .throttled:
             if score.isReserved {
-                return (Color(red: 1.0, green: 0.72, blue: 0.30), Color(red: 1.0, green: 0.66, blue: 0.22).opacity(0.15))
+                return (HeadroomPalette.amber, Color(red: 1.0, green: 0.66, blue: 0.22).opacity(0.15))
             }
-            return (Color(red: 1.0, green: 0.45, blue: 0.45), Color(red: 1.0, green: 0.35, blue: 0.37).opacity(0.16))
+            return (HeadroomPalette.red, Color(red: 1.0, green: 0.35, blue: 0.37).opacity(0.16))
         case .deferred, .unknown:
-            return (.secondary, Color.primary.opacity(0.07))
+            return (HeadroomPalette.caption, Color.primary.opacity(0.07))
         }
     }
 

@@ -1,7 +1,7 @@
 import AppKit
 
 enum Metrics {
-    static let panelWidth: CGFloat = 472
+    static let panelWidth: CGFloat = 360
     static let headerHeight: CGFloat = 82
     static let footerHeight: CGFloat = 34
     static let separatorHeight: CGFloat = 1

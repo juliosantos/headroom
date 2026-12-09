@@ -21,8 +21,8 @@ struct HeaderView: View {
                     .lineLimit(1)
                 Text(model.subtitleLine)
                     .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .foregroundStyle(HeadroomPalette.caption)
+                    .lineLimit(2)
                     .truncationMode(.tail)
             }
             Spacer(minLength: 8)
@@ -56,7 +56,7 @@ private struct StatsRow: View {
                 Chip(
                     symbol: "sparkles",
                     text: "Best: \(best.reading.name) (\(best.score.badgeText))",
-                    tint: Color(red: 0.23, green: 0.82, blue: 0.52),
+                    tint: HeadroomPalette.green,
                     background: Color(red: 0.23, green: 0.82, blue: 0.52).opacity(0.15)
                 )
             }
@@ -64,7 +64,7 @@ private struct StatsRow: View {
                 Chip(
                     symbol: "checkmark.circle.fill",
                     text: "\(model.snapshot.readyCount)/\(model.snapshot.seats.count) ready",
-                    tint: Color(red: 0.28, green: 0.62, blue: 1.0)
+                    tint: HeadroomPalette.blue
                 )
                 Chip(
                     symbol: "arrow.triangle.2.circlepath",
@@ -73,7 +73,7 @@ private struct StatsRow: View {
             } else {
                 Text("Waiting for local usage caches")
                     .font(.system(size: 11))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(HeadroomPalette.caption)
             }
             Spacer(minLength: 0)
         }
@@ -95,7 +95,7 @@ private struct Chip: View {
                 .foregroundStyle(tint)
             Text(text)
                 .font(.system(size: 10.5, weight: .medium).monospacedDigit())
-                .foregroundStyle(.secondary)
+                .foregroundStyle(HeadroomPalette.caption)
         }
         .padding(.horizontal, 7)
         .frame(height: 20)

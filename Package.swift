@@ -11,7 +11,8 @@ let package = Package(
         .target(name: "HeadroomCore"),
         .executableTarget(
             name: "Headroom",
-            dependencies: ["HeadroomCore"]
+            dependencies: ["HeadroomCore"],
+            resources: [.copy("ProviderLogos")]
         ),
         .testTarget(
             name: "HeadroomCoreTests",

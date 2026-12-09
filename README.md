@@ -10,7 +10,7 @@
 ![Swift 6](https://img.shields.io/badge/Swift-6-f05138?style=for-the-badge&logo=swift&logoColor=white)
 ![Zero Dependencies](https://img.shields.io/badge/deps-0-2ea44f?style=for-the-badge)
 
-<img src="docs/screenshot.png" width="580" alt="Headroom compact matrix panel with ring gauges, colored menu bar rings, and inline model speed telemetry">
+<img src="docs/screenshot.png" width="360" alt="Headroom panel showing subscription quotas, reset countdowns, and model speeds using demo data">
 
 </div>
 
@@ -21,7 +21,7 @@ Usage monitors usually do one of two annoying things: jam wide segmented progres
 ```
  other monitors                              Headroom
  ──────────────                              ────────
- menu bar: 5h ■■■■■■■□□□ 69% · 2h (clips)    menu bar: 3 tiny colored rings (~44 pt)
+ menu bar: 5h ■■■■■■■□□□ 69% · 2h (clips)    menu bar: 3 usage rings with provider logos
  popup:    one account, giant progress bars  panel:    all seats aligned in one matrix
  math:     raw % only                        math:     projected waste-at-reset score
  auth:     Keychain nags / cookie scraping   auth:     local caches + zero-token CLI reads
@@ -34,12 +34,12 @@ Headroom scores each subscription by how much of its 7-day window will go unused
 | | |
 |---|---|
 | **Compact matrix** | Aligned `SUBSCRIPTION`, `5-HOUR`, `7-DAY`, and `HEADROOM` columns with thin ring gauges (`% used`) and reset countdowns. Inactive 5-hour windows collapse to `—`. |
-| **Always-on menu bar modes** | Pick **Vendor Rings** (default, ~44 pt), **2x2 Micro Rings** (16 pt single-icon footprint), **Single Concentric** (Wi-Fi width), or **Ring + Best %**, in semantic colors (green/blue/amber/red) or macOS monochrome template. |
+| **Always-on menu bar modes** | Pick **Vendor Rings** (default, 24 pt tall with provider logos), **2x2 Micro Rings** (16 pt single-icon footprint), **Single Concentric** (Wi-Fi width), or **Ring + Best %**, in semantic colors (green/blue/amber/red) or macOS monochrome template. |
 | **Multi-account discovery** | Auto-discovers `~/.claude` and `~/.claude-*` profiles, `~/.codex`, and `agy` / `~/.agy-*` profiles. |
 | **Zero Keychain prompts** | Reads passive local caches first (`~/.cache/claude/statusline/*.json`, `~/.codex/sessions/**/*.jsonl`, `~/.cache/claude/agy*-quota.tsv`) and falls back to zero-token CLI reads (`claude -p /usage`, `codex app-server`, `agy -p /quota`) when stale or on `⌘R`. |
 | **Model speed (optional)** | When [`search-sessions`](https://github.com/STRML/search-sessions) is installed, shows per-model decode rate (`t/s`), `vs prev` delta, TTFT, and 14-day sparklines below the quota matrix. Expands to all models with sorting and per-day drill-downs on click. |
-| **Click or press Return to copy** | Clicking any row (or pressing `⌘C` for the top pick) copies that seat's launch command to the clipboard. |
-| **Keyboard** | `↑` / `↓` move between seats, `Return` copies the focused seat, `⌘C` copies the best seat, `⌘R` refreshes live, `Esc` closes. |
+| **Click or press Return to copy** | Clicking a subscription row or pressing Return on a focused row copies its launch command to the clipboard. |
+| **Keyboard** | `↑` / `↓` move between seats, `Return` copies the focused seat, `⌘R` refreshes live, `Esc` closes. |
 
 ## Model speed (optional, via `search-sessions`)
 

@@ -27,6 +27,7 @@ bin="$(swift build "${build_args[@]}" --show-bin-path)/Headroom"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin" "$app/Contents/MacOS/Headroom"
 cp Resources/Info.plist "$app/Contents/Info.plist"
+cp -R Sources/Headroom/ProviderLogos "$app/Contents/Resources/"
 cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 if [ -n "${VERSION:-}" ]; then
     plutil -replace CFBundleShortVersionString -string "$VERSION" "$app/Contents/Info.plist"
