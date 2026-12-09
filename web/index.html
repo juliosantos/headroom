@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Headroom</title>
+<meta name="description" content="Codex, Claude and Antigravity quota usage, with reset times.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Headroom">
+<meta name="theme-color" content="#f4f4f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<style>
+  :root {
+    --bg: #f4f4f6;
+    --card: #ffffff;
+    --line: rgba(0, 0, 0, 0.08);
+    --text: #16171a;
+    --caption: #45484d;
+    --faint: #6b6f76;
+    --track: rgba(0, 0, 0, 0.09);
+    --green: #12804a;
+    --blue: #1f63b0;
+    --amber: #9a5d00;
+    --red: #b3261e;
+    --grey: #8a8d94;
+    --best-bg: rgba(18, 128, 74, 0.12);
+    --pos-bg: rgba(31, 99, 176, 0.11);
+    --neg-bg: rgba(179, 38, 30, 0.11);
+    --neutral-bg: rgba(0, 0, 0, 0.06);
+    --warn-bg: #fff3dc;
+    --warn-text: #704400;
+    --seg-bg: rgba(0, 0, 0, 0.06);
+    --seg-on: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e0f11;
+      --card: #191a1d;
+      --line: rgba(255, 255, 255, 0.07);
+      --text: #f2f3f5;
+      --caption: #bfc2c7;
+      --faint: #8d9097;
+      --track: rgba(255, 255, 255, 0.11);
+      --green: #52e699;
+      --blue: #8cc7ff;
+      --amber: #ffb84c;
+      --red: #ff8278;
+      --grey: #9a9ca3;
+      --best-bg: rgba(82, 230, 153, 0.14);
+      --pos-bg: rgba(140, 199, 255, 0.13);
+      --neg-bg: rgba(255, 130, 120, 0.14);
+      --neutral-bg: rgba(255, 255, 255, 0.07);
+      --warn-bg: #3a2a0c;
+      --warn-text: #ffcf85;
+      --seg-bg: rgba(255, 255, 255, 0.08);
+      --seg-on: #34363b;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+  main {
+    max-width: 520px;
+    margin: 0 auto;
+    padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 28px);
+  }
+  header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+  h1 { font-size: 26px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
+  h1 b { color: var(--green); font-weight: 700; }
+  .meta {
+    margin-top: 4px; font-size: 13px; color: var(--faint);
+    background: none; border: 0; padding: 0; font-family: inherit; cursor: pointer; text-align: left;
+  }
+  .seg { display: inline-flex; background: var(--seg-bg); border-radius: 9px; padding: 2px; flex: none; margin-top: 2px; }
+  .seg button {
+    border: 0; background: none; color: var(--caption); font: 600 13px/1 inherit; font-family: inherit;
+    padding: 7px 11px; border-radius: 7px; cursor: pointer;
+  }
+  .seg button[aria-pressed="true"] { background: var(--seg-on); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  .warn {
+    background: var(--warn-bg); color: var(--warn-text); border-radius: 12px;
+    padding: 10px 12px; font-size: 14px; margin-bottom: 12px;
+  }
+  .cards { display: grid; gap: 10px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 14px 12px; }
+  .top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .logo { width: 34px; height: 34px; border-radius: 50%; background: #000; display: grid; place-items: center; flex: none; }
+  .logo img { width: 22px; height: 22px; display: block; }
+  .who { min-width: 0; flex: 1; }
+  .name { font-weight: 650; font-size: 16px; }
+  .sub { color: var(--faint); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pill { flex: none; font-weight: 700; font-size: 13px; padding: 5px 9px; border-radius: 999px; }
+  .pill.best { color: var(--green); background: var(--best-bg); }
+  .pill.pos { color: var(--blue); background: var(--pos-bg); }
+  .pill.neg { color: var(--red); background: var(--neg-bg); }
+  .pill.neutral { color: var(--caption); background: var(--neutral-bg); }
+  .win { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; padding: 7px 0; }
+  .win + .win { border-top: 1px solid var(--line); }
+  .ring { width: 40px; height: 40px; display: block; }
+  .ring .trk { stroke: var(--track); }
+  .label { font-size: 13px; color: var(--caption); }
+  .pct { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+  .pct small { font-size: 13px; font-weight: 500; color: var(--faint); margin-left: 3px; }
+  .reset { text-align: right; }
+  .reset .in { font-weight: 600; font-size: 15px; }
+  .reset .at { color: var(--faint); font-size: 13px; }
+  .idle { color: var(--faint); }
+  .note { margin-top: 6px; font-size: 13px; color: var(--caption); }
+  .empty { color: var(--faint); text-align: center; padding: 40px 0; }
+  footer { margin-top: 16px; font-size: 12px; color: var(--faint); text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1 id="headline">Headroom</h1>
+      <button class="meta" id="meta" type="button" title="Refresh now">Loading…</button>
+    </div>
+    <div class="seg" role="group" aria-label="Show percentage">
+      <button type="button" data-mode="left">Left</button>
+      <button type="button" data-mode="used">Used</button>
+    </div>
+  </header>
+  <div id="warn" class="warn" hidden></div>
+  <section class="cards" id="cards" aria-live="polite"></section>
+  <footer id="foot"></footer>
+</main>
+<script>
+(() => {
+  const POLL_MS = 60_000;
+  const STALE_S = 20 * 60;
+  const LOGOS = { antigravity: "logos/antigravity.svg", claude: "logos/claude.svg", codex: "logos/codex.svg" };
+
+  let data = null;
+  let lastError = null;
+  let mode = "left";
+  try { mode = localStorage.getItem("headroom.mode") === "used" ? "used" : "left"; } catch (_) {}
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const nowS = () => Date.now() / 1000;
+
+  function countdown(resetsAt, now) {
+    if (resetsAt == null) return "—";
+    const s = Math.floor(resetsAt - now);
+    if (s <= 0) return "now";
+    if (s < 3600) return `${Math.max(1, Math.floor(s / 60))}m`;
+    if (s < 86400) {
+      const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+      return m ? `${h}h ${m}m` : `${h}h`;
+    }
+    const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600);
+    return h ? `${d}d ${h}h` : `${d}d`;
+  }
+
+  const timeFmt = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
+  const dayFmt = new Intl.DateTimeFormat(undefined, { weekday: "short" });
+  const dateFmt = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+
+  function resetAt(resetsAt) {
+    if (resetsAt == null) return "";
+    const d = new Date(resetsAt * 1000);
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const day = new Date(d); day.setHours(0, 0, 0, 0);
+    const diff = Math.round((day - today) / 86400000);
+    const t = timeFmt.format(d);
+    if (diff <= 0) return `today ${t}`;
+    if (diff === 1) return `tomorrow ${t}`;
+    if (diff < 7) return `${dayFmt.format(d)} ${t}`;
+    return `${dateFmt.format(d)} ${t}`;
+  }
+
+  function ago(seconds) {
+    const s = Math.max(0, Math.floor(seconds));
+    if (s < 60) return "just now";
+    if (s < 7200) return `${Math.floor(s / 60)}m ago`;
+    if (s < 172800) return `${Math.floor(s / 3600)}h ago`;
+    return `${Math.floor(s / 86400)}d ago`;
+  }
+
+  function color(used, reserved) {
+    if (reserved) return "var(--grey)";
+    if (used >= 90) return "var(--red)";
+    if (used >= 75) return "var(--amber)";
+    if (used >= 45) return "var(--blue)";
+    return "var(--green)";
+  }
+
+  function ring(used, reserved) {
+    const r = 16, c = 2 * Math.PI * r;
+    if (used == null) {
+      return `<svg class="ring" viewBox="0 0 40 40" aria-hidden="true"><circle class="trk" cx="20" cy="20" r="${r}" fill="none" stroke-width="5"/></svg>`;
+    }
+    const shown = mode === "left" ? 100 - used : used;
+    const f = Math.min(1, Math.max(0, shown / 100));
+    const dash = f > 0.005 ? Math.max(f * c, 0.05 * c) : 0;
+    return `<svg class="ring" viewBox="0 0 40 40" aria-hidden="true">
+      <circle class="trk" cx="20" cy="20" r="${r}" fill="none" stroke-width="5"/>
+      ${dash ? `<circle cx="20" cy="20" r="${r}" fill="none" stroke="${color(used, reserved)}" stroke-width="5"
+        stroke-linecap="round" stroke-dasharray="${dash} ${c}" transform="rotate(-90 20 20)"/>` : ""}
+    </svg>`;
+  }
+
+  function windowRow(w, label, reserved, now) {
+    if (!w) return "";
+    if (!w.active) {
+      return `<div class="win">${ring(null)}<div><div class="label">${label}</div><div class="pct idle">—</div></div>
+        <div class="reset"><div class="at">idle</div></div></div>`;
+    }
+    const used = w.rolled ? 0 : w.used;
+    const shown = Math.round(mode === "left" ? 100 - used : used);
+    const at = resetAt(w.resetsAt);
+    return `<div class="win">${ring(used, reserved)}
+      <div><div class="label">${label}</div><div class="pct">${shown}%<small>${mode}</small></div></div>
+      <div class="reset">${w.resetsAt == null
+        ? `<div class="at">reset time unknown</div>`
+        : `<div class="in">in ${countdown(w.resetsAt, now)}</div><div class="at">${esc(at)}</div>`}</div>
+    </div>`;
+  }
+
+  function pillClass(s) {
+    if (s.isBest) return "best";
+    if (s.state === "available" && s.score != null) {
+      const r = Math.round(s.score);
+      if (r >= 1) return "pos";
+      if (r <= -1) return "neg";
+    }
+    return "neutral";
+  }
+
+  function order(seats) {
+    const rank = { available: 0, deferred: 1, throttled: 2, unknown: 3 };
+    return [...seats].sort((a, b) =>
+      (b.isBest - a.isBest) ||
+      (rank[a.state] - rank[b.state]) ||
+      ((b.score ?? -1e9) - (a.score ?? -1e9)) ||
+      a.name.localeCompare(b.name));
+  }
+
+  function render() {
+    document.querySelectorAll(".seg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
+    const now = nowS();
+    const warn = $("warn");
+
+    if (!data) {
+      $("headline").textContent = "Headroom";
+      $("meta").textContent = lastError ? "Couldn’t load usage · tap to retry" : "Loading…";
+      $("cards").innerHTML = lastError ? `<div class="empty">${esc(lastError)}</div>` : "";
+      warn.hidden = true;
+      return;
+    }
+
+    const age = now - data.generatedAt;
+    const best = data.seats.find((s) => s.isBest);
+    $("headline").innerHTML = best ? `Spend <b>${esc(best.name)}</b> next` : "All seats throttled";
+    $("meta").textContent = `Updated ${ago(age)}${data.host ? ` on ${data.host}` : ""}${lastError ? " · offline" : ""}`;
+
+    if (age > STALE_S) {
+      warn.hidden = false;
+      warn.textContent = `These numbers are ${ago(age)}. Countdowns are still accurate, but usage may have changed. Check that Headroom is running${data.host ? ` on ${data.host}` : ""}.`;
+    } else {
+      warn.hidden = true;
+    }
+
+    $("cards").innerHTML = order(data.seats).map((s) => {
+      const reserved = s.state === "throttled" && /reserve/i.test(s.reason || "");
+      const badge = s.isBest ? `★ ${s.badge}` : s.badge;
+      const notes = [s.limitReached, s.inlineNote || s.detailNote, s.note].filter(Boolean);
+      if (s.extra) notes.push(`${s.extra.name} ${Math.round(mode === "left" ? 100 - s.extra.used : s.extra.used)}% ${mode}`);
+      else if (s.extraLabel) notes.push(s.extraLabel);
+      const logo = LOGOS[s.vendor];
+      return `<article class="card">
+        <div class="top">
+          <div class="logo">${logo ? `<img src="${logo}" alt="">` : ""}</div>
+          <div class="who"><div class="name">${esc(s.name)}</div><div class="sub">${esc(s.subtitle)}</div></div>
+          <span class="pill ${pillClass(s)}" title="Projected unused weekly quota at reset">${esc(badge)}</span>
+        </div>
+        ${windowRow(s.session, "5-hour", reserved, now)}
+        ${windowRow(s.weekly, "Weekly", reserved, now)}
+        ${notes.length ? `<div class="note">${notes.map(esc).join(" · ")}</div>` : ""}
+      </article>`;
+    }).join("") || `<div class="empty">No subscriptions found.</div>`;
+
+    $("foot").textContent = `Score = weekly % left − ${data.dailyPacePct}% × days until reset`;
+  }
+
+  async function load() {
+    try {
+      const res = await fetch(`usage.json?t=${Date.now()}`, { cache: "no-store" });
+      if (!res.ok) throw new Error(`usage.json: HTTP ${res.status}`);
+      data = await res.json();
+      lastError = null;
+    } catch (e) {
+      lastError = e && e.message ? e.message : String(e);
+    }
+    render();
+  }
+
+  document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
+    mode = b.dataset.mode;
+    try { localStorage.setItem("headroom.mode", mode); } catch (_) {}
+    render();
+  }));
+  $("meta").addEventListener("click", load);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+  setInterval(() => { if (!document.hidden) load(); }, POLL_MS);
+  setInterval(() => { if (!document.hidden) render(); }, 15_000);
+  load();
+})();
+</script>
+</body>
+</html>
