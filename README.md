@@ -101,6 +101,18 @@ Headroom auto-discovers `~/.claude*`, `~/.codex`, and `agy`/`~/.agy-*` out of th
 - `weight`: scales a seat's score (e.g. `0.5` for a shared plan).
 - `vendorBonus`: adds a preference offset to unthrottled primary seats of a vendor.
 
+## Phone dashboard (optional)
+
+Set `exportDirectory` in `~/.config/headroom/config.json` and Headroom writes `usage.json` there after every refresh:
+
+```json
+{ "exportDirectory": "~/headroom-web" }
+```
+
+Copy the contents of [`web/`](web) into the same directory and serve it, for example on a Tailscale network with `tailscale serve`. The page shows each subscription's 5-hour and weekly quota with both the countdown and the local reset time, follows light and dark mode, and can be added to an iPhone Home Screen. It polls `usage.json` every minute and warns when the numbers are more than 20 minutes old.
+
+`scripts/make-web-icons.swift` regenerates the Home Screen icons.
+
 ## Build from source
 
 Requires macOS 14+ and Xcode 16+ (Swift 6).

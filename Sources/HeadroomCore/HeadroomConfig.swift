@@ -87,6 +87,9 @@ public struct HeadroomConfig: Codable, Equatable, Sendable {
     public var seats: [String: SeatPolicy]
     /// Vendor-level preference bonuses (e.g. {"antigravity": 15}).
     public var vendorBonus: [String: Double]
+    /// When set, each refresh writes the scored snapshot to `<exportDirectory>/usage.json`
+    /// (consumed by the phone dashboard in `web/`). `~` is expanded.
+    public var exportDirectory: String?
 
     public init(
         dailyPacePct: Double = 14.0,
@@ -96,7 +99,8 @@ public struct HeadroomConfig: Codable, Equatable, Sendable {
         disabled: [String] = [],
         subscriptions: [SubscriptionEntry] = [],
         seats: [String: SeatPolicy] = [:],
-        vendorBonus: [String: Double] = [:]
+        vendorBonus: [String: Double] = [:],
+        exportDirectory: String? = nil
     ) {
         self.dailyPacePct = dailyPacePct
         self.floorPct = floorPct
@@ -106,6 +110,7 @@ public struct HeadroomConfig: Codable, Equatable, Sendable {
         self.subscriptions = subscriptions
         self.seats = seats
         self.vendorBonus = vendorBonus
+        self.exportDirectory = exportDirectory
     }
 
     public static let `default` = HeadroomConfig()
@@ -171,7 +176,8 @@ public struct HeadroomConfig: Codable, Equatable, Sendable {
             disabled: partial.disabled ?? [],
             subscriptions: partial.subscriptions ?? [],
             seats: partial.seats ?? [:],
-            vendorBonus: partial.vendorBonus ?? [:]
+            vendorBonus: partial.vendorBonus ?? [:],
+            exportDirectory: partial.exportDirectory
         )
     }
 
@@ -196,4 +202,5 @@ private struct PartialHeadroomConfig: Codable {
     var subscriptions: [SubscriptionEntry]?
     var seats: [String: SeatPolicy]?
     var vendorBonus: [String: Double]?
+    var exportDirectory: String?
 }

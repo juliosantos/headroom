@@ -240,6 +240,9 @@ public final class HeadroomModel {
             guard !Task.isCancelled else { return }
             let cfg = env.loadConfig()
             let next = HeadroomScorer.score(readings: readings, config: cfg, now: env.now())
+            if let dir = cfg.exportDirectory, !dir.isEmpty {
+                SnapshotExporter.write(next, config: cfg, toDirectory: dir)
+            }
             await MainActor.run {
                 guard let self else { return }
                 let oldCount = self.snapshot.seats.count
