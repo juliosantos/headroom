@@ -23,8 +23,7 @@ enum Metrics {
     static let speedDetailHeaderHeight: CGFloat = 20
     static let speedDetailRowHeight: CGFloat = 17
     static let speedDetailContextHeight: CGFloat = 18
-    static let resetSectionHeaderHeight: CGFloat = 26
-    static let resetRowHeight: CGFloat = 22
+    static let resetLineHeight: CGFloat = 20
 
     static var chromeHeight: CGFloat {
         headerHeight + footerHeight + 2 * separatorHeight
@@ -72,9 +71,7 @@ enum Metrics {
             speedHeight = 0
         }
 
-        let resetHeight: CGFloat = resetRowCount > 0
-            ? separatorHeight + 2 + resetSectionHeaderHeight + CGFloat(resetRowCount) * resetRowHeight + bodyVerticalPadding
-            : 0
+        let resetHeight = seatCount > 0 ? CGFloat(resetRowCount) * resetLineHeight : 0
 
         let combined = matrix + resetHeight + speedHeight
         let target = showingSettings ? max(combined, settingsMinHeight) : combined

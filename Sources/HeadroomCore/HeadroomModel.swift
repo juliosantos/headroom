@@ -141,6 +141,11 @@ public final class HeadroomModel {
         }
     }
 
+    /// Banked limit resets for a seat, if fetched.
+    public func resetCredits(for seatID: String) -> ResetCreditInventory? {
+        resetCredits.first { $0.id == seatID }
+    }
+
     /// Reset-credit rows for shown seats, in panel order.
     public var resetCreditRows: [(seat: ScoredSeat, inventory: ResetCreditInventory)] {
         let byID = Dictionary(resetCredits.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
