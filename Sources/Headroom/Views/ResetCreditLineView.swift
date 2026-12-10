@@ -77,3 +77,23 @@ struct ResetCreditLineView: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+/// Placeholder in a seat's row while its limit resets are first fetched.
+struct ResetCreditLoadingView: View {
+    var body: some View {
+        HStack(spacing: 5) {
+            ProgressView()
+                .controlSize(.mini)
+                .scaleEffect(0.7)
+                .frame(width: 9, height: 9)
+            Text("Checking limit resets…")
+                .font(.system(size: 10))
+                .foregroundStyle(HeadroomPalette.caption)
+            Spacer(minLength: 0)
+        }
+        .frame(height: Metrics.resetLineHeight - 4)
+        .padding(.bottom, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Checking limit resets")
+    }
+}

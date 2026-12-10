@@ -32,6 +32,7 @@ public final class HeadroomModel {
     public private(set) var speedSnapshot: SpeedSnapshot?
     /// Banked limit resets, fetched only while the panel is open.
     public private(set) var resetCredits: [ResetCreditInventory] = []
+    public private(set) var isRefreshingResetCredits = false
     public private(set) var config: HeadroomConfig = .default
     public private(set) var allReadings: [SeatReading] = []
     public private(set) var isOpen = false
@@ -146,6 +147,23 @@ public final class HeadroomModel {
         resetCredits.first { $0.id == seatID }
     }
 
+    /// What a seat's row shows for limit resets: its inventory, a loading placeholder until the first
+    /// fetch lands (for seats that can have resets), or nothing. Later refreshes keep showing the last
+    /// result instead of a placeholder.
+    public func resetCreditLine(for seat: ScoredSeat) -> ResetCreditLine? {
+        if let inventory = resetCredits(for: seat.id) { return .loaded(inventory) }
+        // Antigravity's auxiliary pool shares the primary profile's account, so it never has its own.
+        if isRefreshingResetCredits && resetCreditsCheckedAt == nil && !seat.reading.isAuxiliaryPool {
+            return .loading
+        }
+        return nil
+    }
+
+    /// Number of seat rows currently showing a reset line, for panel sizing.
+    public var resetCreditLineCount: Int {
+        vendorGroups.flatMap(\.seats).filter { resetCreditLine(for: $0) != nil }.count
+    }
+
     /// Reset-credit rows for shown seats, in panel order.
     public var resetCreditRows: [(seat: ScoredSeat, inventory: ResetCreditInventory)] {
         let byID = Dictionary(resetCredits.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -234,10 +252,11 @@ public final class HeadroomModel {
         isOpen = true
         showingSettings = false
         focusedSeatID = nil
+        // Start before the panel is placed so its first height already includes loading placeholders.
+        refreshResetCredits(force: false)
         onPanelEvent?(.opened)
         refresh(forceLive: false)
         refreshSpeed(forceSync: false)
-        refreshResetCredits(force: false)
     }
 
     public func close() {
@@ -294,19 +313,21 @@ public final class HeadroomModel {
         }
         resetCreditsTask?.cancel()
         resetCreditsFetchedAt = environment.now()
+        isRefreshingResetCredits = true
         let env = environment
         let task = Task { [weak self] in
             let inventories = await env.collectResetCredits()
             guard !Task.isCancelled else { return }
             await MainActor.run {
                 guard let self else { return }
-                let oldRows = self.resetCreditRows.count
+                let oldLines = self.resetCreditLineCount
                 // A seat whose fetch failed keeps its last known inventory.
                 let fetchedIDs = Set(inventories.map(\.id))
                 self.resetCredits = inventories + self.resetCredits.filter { !fetchedIDs.contains($0.id) }
+                self.isRefreshingResetCredits = false
                 self.resetCreditsCheckedAt = env.now()
                 self.exportIfConfigured()
-                if self.isOpen && self.resetCreditRows.count != oldRows {
+                if self.isOpen && self.resetCreditLineCount != oldLines {
                     self.onPanelEvent?(.sizeChanged)
                 }
             }

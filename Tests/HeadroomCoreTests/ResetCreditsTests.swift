@@ -86,4 +86,35 @@ struct ResetCreditsTests {
         #expect(model.resetCreditRows.map(\.seat.id) == ["agy", "claude", "codex"])
         #expect(model.resetCreditRows.last?.inventory.resets.count == 2)
     }
+
+    @Test("Shows loading placeholders while the first fetch runs, then only seats that have resets")
+    @MainActor
+    func loadingPlaceholders() async throws {
+        let model = HeadroomModel(environment: DemoQuotaEnvironment(), store: InMemoryPreferencesStore())
+        await model.refresh(forceLive: false).value
+        let seats = Dictionary(uniqueKeysWithValues: model.snapshot.seats.map { ($0.id, $0) })
+
+        model.open()
+        #expect(model.isRefreshingResetCredits)
+        #expect(model.resetCreditLine(for: try #require(seats["codex"])) == .loading)
+        #expect(model.resetCreditLine(for: try #require(seats["claude-team"])) == .loading)
+        #expect(model.resetCreditLine(for: try #require(seats["agy-claude"])) == nil)
+        #expect(model.resetCreditLineCount == 5)
+
+        await model.refreshResetCredits(force: false).value
+        #expect(!model.isRefreshingResetCredits)
+        #expect(model.resetCreditLine(for: try #require(seats["claude-team"])) == nil)
+        guard case let .loaded(codex)? = model.resetCreditLine(for: try #require(seats["codex"])) else {
+            Issue.record("codex resets not loaded")
+            return
+        }
+        #expect(codex.resets.count == 2)
+        #expect(model.resetCreditLineCount == 3)
+
+        // Later refreshes keep the last result rather than flashing placeholders.
+        model.refreshResetCredits(force: true)
+        #expect(model.isRefreshingResetCredits)
+        #expect(model.resetCreditLine(for: try #require(seats["claude-team"])) == nil)
+        #expect(model.resetCreditLineCount == 3)
+    }
 }
