@@ -805,9 +805,6 @@ public struct NativeQuotaEnvironment: QuotaEnvironment {
            let cached = QuotaParsers.parseCodexCacheJSON(cacheData, now: now) {
             readings.append(cached)
         }
-        // Recent Codex builds log `rate_limits` with null windows in session rollouts. Those entries
-        // carry no usage, so they must not make the data look fresh and suppress the live query.
-        readings.removeAll { $0.windows.isEmpty && $0.limitReached == nil }
         readings.sort { $0.timestamp < $1.timestamp }
 
         let latestAge = readings.last.map { max(0, now - $0.timestamp) } ?? .infinity
@@ -903,13 +900,13 @@ public struct NativeQuotaEnvironment: QuotaEnvironment {
         killTimer.resume()
         defer {
             killTimer.cancel()
-            // Keep stdin open until the reply arrives: current app-server builds shut down on EOF
-            // before answering queued requests.
             try? stdinPipe.fileHandleForWriting.close()
             if proc.isRunning { proc.terminate() }
             proc.waitUntilExit()
         }
 
+        // Keep stdin open until the reply arrives: current app-server builds exit on EOF without
+        // answering queued requests. The kill timer bounds the wait.
         if let reqData = requests.data(using: .utf8) {
             try? stdinPipe.fileHandleForWriting.write(contentsOf: reqData)
         }
