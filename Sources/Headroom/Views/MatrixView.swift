@@ -48,6 +48,7 @@ struct MatrixView: View {
                         .padding(.vertical, Metrics.bodyVerticalPadding)
                     }
 
+                    ResetCreditsSectionView(model: model)
                     SpeedSectionView(model: model)
                 }
             }

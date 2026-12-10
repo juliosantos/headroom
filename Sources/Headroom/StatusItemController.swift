@@ -199,6 +199,7 @@ final class StatusItemController: NSObject {
             speedRowCount: speedRows.count,
             expandedSpeedDailyRows: model.expandedSpeedDailyRowCount,
             expandedSpeedHasContext: expandedHasContext,
+            resetRowCount: model.showingSettings ? 0 : model.resetCreditRows.count,
             maxHeight: visible * Metrics.maxHeightFraction
         )
     }
@@ -280,6 +281,7 @@ final class StatusItemController: NSObject {
             _ = model.expandedSpeedModelID
             _ = model.preferences
             _ = model.showingSettings
+            _ = model.resetCredits
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
