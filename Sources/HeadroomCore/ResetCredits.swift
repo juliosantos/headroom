@@ -25,6 +25,12 @@ public struct ResetCreditInventory: Identifiable, Equatable, Sendable {
     }
 }
 
+/// The limit-reset line in a seat's panel row.
+public enum ResetCreditLine: Equatable, Sendable {
+    case loading
+    case loaded(ResetCreditInventory)
+}
+
 public enum ResetCreditParsers {
     /// Upper bound on resets per subscription; anything larger is treated as malformed.
     static let maximumResets = 50

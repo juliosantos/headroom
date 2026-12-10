@@ -32,7 +32,7 @@ struct MatrixView: View {
                                     ForEach(group.seats) { seat in
                                         SeatRowView(
                                             seat: seat,
-                                            resetCredits: model.resetCredits(for: seat.id),
+                                            resetLine: model.resetCreditLine(for: seat),
                                             now: model.now,
                                             displayMode: model.preferences.displayMode,
                                             isFocused: model.focusedSeatID == seat.id,
@@ -95,7 +95,7 @@ struct MatrixView: View {
 
 private struct SeatRowView: View {
     let seat: ScoredSeat
-    let resetCredits: ResetCreditInventory?
+    let resetLine: ResetCreditLine?
     let now: TimeInterval
     let displayMode: UsageDisplayMode
     let isFocused: Bool
@@ -145,8 +145,13 @@ private struct SeatRowView: View {
                         .frame(width: colScoreWidth, alignment: .trailing)
                 }
                 .frame(height: Metrics.rowHeight)
-                if let resetCredits {
-                    ResetCreditLineView(inventory: resetCredits, now: now)
+                switch resetLine {
+                case let .loaded(inventory):
+                    ResetCreditLineView(inventory: inventory, now: now)
+                case .loading:
+                    ResetCreditLoadingView()
+                case nil:
+                    EmptyView()
                 }
             }
             .padding(.horizontal, 8)
@@ -210,7 +215,7 @@ private struct SeatRowView: View {
             parts.append("7-day \(pct) percent \(label)")
         }
         parts.append("score \(seat.score.badgeText)")
-        if let resetCredits {
+        if case let .loaded(resetCredits) = resetLine {
             if let credits = resetCredits.aiCredits {
                 parts.append("\(Int(credits)) AI credits")
             } else {
