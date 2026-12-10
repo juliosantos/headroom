@@ -70,4 +70,45 @@ struct SnapshotExportTests {
         try Data("{\"dailyPacePct\": 10}".utf8).write(to: url)
         #expect(HeadroomConfig.load(from: url).exportDirectory == nil)
     }
+
+    @Test("Exports reset credits for shown seats only, dropping expired resets and keeping no-expiry nulls")
+    func exportsResetCredits() throws {
+        let now: TimeInterval = 1_000_000
+        let credits = [
+            ResetCreditInventory(id: "claude", vendor: .claude, resets: [nil, now - 60, now + 7_200]),
+            ResetCreditInventory(id: "agy-claude", vendor: .antigravity, aiCredits: 120),
+            ResetCreditInventory(id: "codex", vendor: .codex, resets: [now + 60]),
+        ]
+        let data = try SnapshotExporter.encode(
+            snapshot(), config: .default, resetCredits: credits, resetCreditsCheckedAt: now - 30
+        )
+        let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(json["resetCreditsCheckedAt"] as? Double == now - 30)
+        let rows = try #require(json["resetCredits"] as? [[String: Any]])
+        #expect(rows.map { $0["id"] as? String } == ["agy-claude", "claude"])
+        #expect(rows[0]["aiCredits"] as? Double == 120)
+        let resets = try #require(rows[1]["resets"] as? [Any])
+        #expect(resets.count == 2)
+        #expect(resets[0] as? Double == now + 7_200)
+        #expect(resets[1] is NSNull)
+    }
+
+    @Test("With an export directory, resets are fetched and exported without opening the panel")
+    @MainActor
+    func exportFetchesResetCreditsInBackground() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("headroom-export-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let env = DemoQuotaEnvironment(config: HeadroomConfig(exportDirectory: dir.path))
+        let model = HeadroomModel(environment: env, store: InMemoryPreferencesStore())
+
+        await model.refresh(forceLive: false).value
+        await model.refreshResetCredits(force: false, maxAge: 1800).value
+        #expect(model.isOpen == false)
+
+        let data = try Data(contentsOf: dir.appendingPathComponent(SnapshotExporter.fileName))
+        let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let rows = try #require(json["resetCredits"] as? [[String: Any]])
+        #expect(rows.map { $0["id"] as? String } == ["agy", "claude", "codex"])
+        #expect(json["resetCreditsCheckedAt"] as? Double == env.referenceNow)
+    }
 }

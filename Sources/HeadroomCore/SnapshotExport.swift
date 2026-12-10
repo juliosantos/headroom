@@ -5,27 +5,63 @@ import Foundation
 public enum SnapshotExporter {
     public static let fileName = "usage.json"
 
-    public static func document(_ snapshot: HeadroomSnapshot, config: HeadroomConfig) -> ExportDocument {
-        ExportDocument(
+    /// - Parameters:
+    ///   - resetCredits: banked limit resets per seat; only seats in `snapshot` are exported, in seat order.
+    ///   - resetCreditsCheckedAt: when `resetCredits` was last fetched, or `nil` if never.
+    public static func document(
+        _ snapshot: HeadroomSnapshot,
+        config: HeadroomConfig,
+        resetCredits: [ResetCreditInventory] = [],
+        resetCreditsCheckedAt: TimeInterval? = nil
+    ) -> ExportDocument {
+        let byID = Dictionary(resetCredits.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let seats = snapshot.seats.sorted { $0.reading.vendor.sortOrder < $1.reading.vendor.sortOrder }
+        let resets = seats.compactMap { seat in
+            byID[seat.id].map { ExportResetCredits($0, name: seat.reading.name, now: snapshot.collectedAt) }
+        }
+        return ExportDocument(
             generatedAt: snapshot.collectedAt,
             host: ProcessInfo.processInfo.hostName.components(separatedBy: ".").first ?? "",
             dailyPacePct: config.dailyPacePct,
-            seats: snapshot.seats.map(ExportSeat.init)
+            seats: snapshot.seats.map(ExportSeat.init),
+            resetCredits: resets,
+            resetCreditsCheckedAt: resetCreditsCheckedAt
         )
     }
 
-    public static func encode(_ snapshot: HeadroomSnapshot, config: HeadroomConfig) throws -> Data {
+    public static func encode(
+        _ snapshot: HeadroomSnapshot,
+        config: HeadroomConfig,
+        resetCredits: [ResetCreditInventory] = [],
+        resetCreditsCheckedAt: TimeInterval? = nil
+    ) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        return try encoder.encode(document(snapshot, config: config))
+        return try encoder.encode(document(
+            snapshot,
+            config: config,
+            resetCredits: resetCredits,
+            resetCreditsCheckedAt: resetCreditsCheckedAt
+        ))
     }
 
     /// Best effort: export failures never affect the app.
-    public static func write(_ snapshot: HeadroomSnapshot, config: HeadroomConfig, toDirectory path: String) {
+    public static func write(
+        _ snapshot: HeadroomSnapshot,
+        config: HeadroomConfig,
+        resetCredits: [ResetCreditInventory] = [],
+        resetCreditsCheckedAt: TimeInterval? = nil,
+        toDirectory path: String
+    ) {
         let dir = URL(fileURLWithPath: (path as NSString).expandingTildeInPath, isDirectory: true)
         let fm = FileManager.default
         do {
-            let data = try encode(snapshot, config: config)
+            let data = try encode(
+                snapshot,
+                config: config,
+                resetCredits: resetCredits,
+                resetCreditsCheckedAt: resetCreditsCheckedAt
+            )
             try fm.createDirectory(at: dir, withIntermediateDirectories: true)
             let target = dir.appendingPathComponent(fileName)
             let tmp = dir.appendingPathComponent(".\(fileName).\(ProcessInfo.processInfo.processIdentifier).tmp")
@@ -47,6 +83,43 @@ public struct ExportDocument: Encodable, Sendable {
     public let host: String
     public let dailyPacePct: Double
     public let seats: [ExportSeat]
+    public let resetCredits: [ExportResetCredits]
+    public let resetCreditsCheckedAt: TimeInterval?
+}
+
+public struct ExportResetCredits: Encodable, Sendable {
+    public let id: String
+    public let vendor: String
+    public let name: String
+    /// Expiry (epoch seconds) of each available reset, soonest first; `null` means no expiry.
+    public let resets: [TimeInterval?]
+    /// Antigravity AI credit balance; Antigravity has no limit resets.
+    public let aiCredits: Double?
+
+    init(_ inventory: ResetCreditInventory, name: String, now: TimeInterval) {
+        id = inventory.id
+        vendor = inventory.vendor.rawValue
+        self.name = name
+        resets = inventory.availableResets(at: now)
+        aiCredits = inventory.aiCredits
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(vendor, forKey: .vendor)
+        try c.encode(name, forKey: .name)
+        // Keep nulls inside the array: they mean "never expires".
+        var list = c.nestedUnkeyedContainer(forKey: .resets)
+        for expiry in resets {
+            if let expiry { try list.encode(expiry) } else { try list.encodeNil() }
+        }
+        try c.encodeIfPresent(aiCredits, forKey: .aiCredits)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, vendor, name, resets, aiCredits
+    }
 }
 
 public struct ExportWindow: Encodable, Sendable {
