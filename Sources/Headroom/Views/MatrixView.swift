@@ -32,6 +32,7 @@ struct MatrixView: View {
                                     ForEach(group.seats) { seat in
                                         SeatRowView(
                                             seat: seat,
+                                            resetCredits: model.resetCredits(for: seat.id),
                                             now: model.now,
                                             displayMode: model.preferences.displayMode,
                                             isFocused: model.focusedSeatID == seat.id,
@@ -48,7 +49,6 @@ struct MatrixView: View {
                         .padding(.vertical, Metrics.bodyVerticalPadding)
                     }
 
-                    ResetCreditsSectionView(model: model)
                     SpeedSectionView(model: model)
                 }
             }
@@ -95,6 +95,7 @@ struct MatrixView: View {
 
 private struct SeatRowView: View {
     let seat: ScoredSeat
+    let resetCredits: ResetCreditInventory?
     let now: TimeInterval
     let displayMode: UsageDisplayMode
     let isFocused: Bool
@@ -117,33 +118,38 @@ private struct SeatRowView: View {
 
     var body: some View {
         Button(action: activate) {
-            HStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(seat.reading.name)
-                        .font(.system(size: 12, weight: seat.isBest ? .semibold : .medium))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Text(subtitleText)
-                        .font(.system(size: 9.5))
-                        .foregroundStyle(HeadroomPalette.caption)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(seat.reading.name)
+                            .font(.system(size: 12, weight: seat.isBest ? .semibold : .medium))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Text(subtitleText)
+                            .font(.system(size: 9.5))
+                            .foregroundStyle(HeadroomPalette.caption)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.trailing, 6)
+
+                    windowCell(seat.reading.window5h, isShort: true, reserved: false)
+                        .frame(width: col5hWidth, alignment: .leading)
+
+                    windowCell(seat.reading.window7d, isShort: false, reserved: seat.score.isReserved)
+                        .frame(width: col7dWidth, alignment: .leading)
+
+                    ScorePill(score: seat.score, isBest: seat.isBest)
+                        .frame(width: colScoreWidth, alignment: .trailing)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.trailing, 6)
-
-                windowCell(seat.reading.window5h, isShort: true, reserved: false)
-                    .frame(width: col5hWidth, alignment: .leading)
-
-                windowCell(seat.reading.window7d, isShort: false, reserved: seat.score.isReserved)
-                    .frame(width: col7dWidth, alignment: .leading)
-
-                ScorePill(score: seat.score, isBest: seat.isBest)
-                    .frame(width: colScoreWidth, alignment: .trailing)
+                .frame(height: Metrics.rowHeight)
+                if let resetCredits {
+                    ResetCreditLineView(inventory: resetCredits, now: now)
+                }
             }
             .padding(.horizontal, 8)
-            .frame(height: Metrics.rowHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(SeatRowButtonStyle(isBest: seat.isBest, isFocused: isFocused, hovering: hovering))
@@ -204,6 +210,13 @@ private struct SeatRowView: View {
             parts.append("7-day \(pct) percent \(label)")
         }
         parts.append("score \(seat.score.badgeText)")
+        if let resetCredits {
+            if let credits = resetCredits.aiCredits {
+                parts.append("\(Int(credits)) AI credits")
+            } else {
+                parts.append("\(resetCredits.availableResets(at: now).count) limit resets")
+            }
+        }
         return parts.joined(separator: ", ")
     }
 }
