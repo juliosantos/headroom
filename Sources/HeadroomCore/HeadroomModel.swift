@@ -30,6 +30,8 @@ public final class HeadroomModel {
 
     public private(set) var snapshot: HeadroomSnapshot = .empty
     public private(set) var speedSnapshot: SpeedSnapshot?
+    /// Banked limit resets, fetched only while the panel is open.
+    public private(set) var resetCredits: [ResetCreditInventory] = []
     public private(set) var config: HeadroomConfig = .default
     public private(set) var allReadings: [SeatReading] = []
     public private(set) var isOpen = false
@@ -78,6 +80,9 @@ public final class HeadroomModel {
     @ObservationIgnored private var bannerTask: Task<Void, Never>?
     @ObservationIgnored private var lastSpeedSyncAt: TimeInterval = 0
     @ObservationIgnored private let speedSyncTTL: TimeInterval = 300
+    @ObservationIgnored private var resetCreditsTask: Task<Void, Never>?
+    @ObservationIgnored private var resetCreditsFetchedAt: TimeInterval?
+    @ObservationIgnored private let resetCreditsTTL: TimeInterval = 300
 
     public init(
         environment: any QuotaEnvironment,
@@ -129,6 +134,14 @@ public final class HeadroomModel {
         VendorKind.allCases.compactMap { vendor in
             let list = snapshot.seats.filter { $0.reading.vendor == vendor }
             return list.isEmpty ? nil : (vendor, list)
+        }
+    }
+
+    /// Reset-credit rows for shown seats, in panel order.
+    public var resetCreditRows: [(seat: ScoredSeat, inventory: ResetCreditInventory)] {
+        let byID = Dictionary(resetCredits.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return vendorGroups.flatMap(\.seats).compactMap { seat in
+            byID[seat.id].map { (seat, $0) }
         }
     }
 
@@ -215,6 +228,7 @@ public final class HeadroomModel {
         onPanelEvent?(.opened)
         refresh(forceLive: false)
         refreshSpeed(forceSync: false)
+        refreshResetCredits(force: false)
     }
 
     public func close() {
@@ -231,6 +245,7 @@ public final class HeadroomModel {
     public func refresh(forceLive: Bool) -> Task<Void, Never> {
         if forceLive {
             refreshSpeed(forceSync: true)
+            if isOpen { refreshResetCredits(force: true) }
         }
         refreshTask?.cancel()
         isRefreshing = true
@@ -257,6 +272,33 @@ public final class HeadroomModel {
             }
         }
         refreshTask = task
+        return task
+    }
+
+    /// Fetches banked limit resets unless a fetch within the last five minutes already did.
+    @discardableResult
+    public func refreshResetCredits(force: Bool) -> Task<Void, Never> {
+        if !force, let last = resetCreditsFetchedAt, environment.now() - last < resetCreditsTTL {
+            return resetCreditsTask ?? Task {}
+        }
+        resetCreditsTask?.cancel()
+        resetCreditsFetchedAt = environment.now()
+        let env = environment
+        let task = Task { [weak self] in
+            let inventories = await env.collectResetCredits()
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                guard let self else { return }
+                let oldRows = self.resetCreditRows.count
+                // A seat whose fetch failed keeps its last known inventory.
+                let fetchedIDs = Set(inventories.map(\.id))
+                self.resetCredits = inventories + self.resetCredits.filter { !fetchedIDs.contains($0.id) }
+                if self.isOpen && self.resetCreditRows.count != oldRows {
+                    self.onPanelEvent?(.sizeChanged)
+                }
+            }
+        }
+        resetCreditsTask = task
         return task
     }
 

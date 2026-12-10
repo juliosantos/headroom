@@ -23,6 +23,8 @@ enum Metrics {
     static let speedDetailHeaderHeight: CGFloat = 20
     static let speedDetailRowHeight: CGFloat = 17
     static let speedDetailContextHeight: CGFloat = 18
+    static let resetSectionHeaderHeight: CGFloat = 26
+    static let resetRowHeight: CGFloat = 22
 
     static var chromeHeight: CGFloat {
         headerHeight + footerHeight + 2 * separatorHeight
@@ -34,7 +36,8 @@ enum Metrics {
         showingSettings: Bool,
         speedRowCount: Int = 0,
         expandedSpeedDailyRows: Int = 0,
-        expandedSpeedHasContext: Bool = false
+        expandedSpeedHasContext: Bool = false,
+        resetRowCount: Int = 0
     ) -> CGFloat {
         let matrix: CGFloat
         if seatCount == 0 && speedRowCount > 0 {
@@ -69,7 +72,11 @@ enum Metrics {
             speedHeight = 0
         }
 
-        let combined = matrix + speedHeight
+        let resetHeight: CGFloat = resetRowCount > 0
+            ? separatorHeight + 2 + resetSectionHeaderHeight + CGFloat(resetRowCount) * resetRowHeight + bodyVerticalPadding
+            : 0
+
+        let combined = matrix + resetHeight + speedHeight
         let target = showingSettings ? max(combined, settingsMinHeight) : combined
         return max(minContentHeight, target)
     }
@@ -81,6 +88,7 @@ enum Metrics {
         speedRowCount: Int = 0,
         expandedSpeedDailyRows: Int = 0,
         expandedSpeedHasContext: Bool = false,
+        resetRowCount: Int = 0,
         maxHeight: CGFloat
     ) -> CGFloat {
         let maxContent = max(minContentHeight, maxHeight - chromeHeight)
@@ -91,7 +99,8 @@ enum Metrics {
                 showingSettings: showingSettings,
                 speedRowCount: speedRowCount,
                 expandedSpeedDailyRows: expandedSpeedDailyRows,
-                expandedSpeedHasContext: expandedSpeedHasContext
+                expandedSpeedHasContext: expandedSpeedHasContext,
+                resetRowCount: resetRowCount
             ),
             maxContent
         )

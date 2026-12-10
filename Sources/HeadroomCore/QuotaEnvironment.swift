@@ -1,9 +1,12 @@
+import CryptoKit
 import Foundation
 
 public protocol QuotaEnvironment: Sendable {
     func collect(forceLive: Bool) async -> [SeatReading]
     func isSpeedToolAvailable() -> Bool
     func collectSpeed(allowSync: Bool) async -> SpeedSnapshot?
+    /// Banked limit resets per subscription. Network/CLI heavy, so only called while the panel is open.
+    func collectResetCredits() async -> [ResetCreditInventory]
     func loadConfig() -> HeadroomConfig
     func saveConfig(_ config: HeadroomConfig) throws
     func now() -> TimeInterval
@@ -13,6 +16,7 @@ public protocol QuotaEnvironment: Sendable {
 public extension QuotaEnvironment {
     func isSpeedToolAvailable() -> Bool { false }
     func collectSpeed(allowSync: Bool) async -> SpeedSnapshot? { nil }
+    func collectResetCredits() async -> [ResetCreditInventory] { [] }
 }
 
 // MARK: - Demo Environment (zero personal data, deterministic for screenshots & testing)
@@ -148,6 +152,15 @@ public final class DemoQuotaEnvironment: QuotaEnvironment, @unchecked Sendable {
             ))
         }
         return results
+    }
+
+    public func collectResetCredits() async -> [ResetCreditInventory] {
+        let now = referenceNow
+        return [
+            ResetCreditInventory(id: "agy", vendor: .antigravity, aiCredits: 120),
+            ResetCreditInventory(id: "claude", vendor: .claude, resets: [now + 9.2 * 3600]),
+            ResetCreditInventory(id: "codex", vendor: .codex, resets: [now + 2.9 * 86_400, now + 16.4 * 86_400]),
+        ]
     }
 
     public func isSpeedToolAvailable() -> Bool { true }
@@ -868,6 +881,12 @@ public struct NativeQuotaEnvironment: QuotaEnvironment {
     }
 
     private func runCodexAppServer(binary: String, codexHome: String?, now: TimeInterval) -> QuotaParsers.CodexReading? {
+        runCodexRateLimitsRequest(binary: binary, codexHome: codexHome)
+            .flatMap { QuotaParsers.parseCodexAppServerReply($0, now: now) }
+    }
+
+    /// Sends `account/rateLimits/read` to `codex app-server` and returns the raw reply line.
+    private func runCodexRateLimitsRequest(binary: String, codexHome: String?) -> String? {
         let requests = [
             "{\"id\":1,\"method\":\"initialize\",\"params\":{\"clientInfo\":{\"name\":\"headroom\",\"version\":\"1\"}}}",
             "{\"method\":\"initialized\"}",
@@ -920,7 +939,7 @@ public struct NativeQuotaEnvironment: QuotaEnvironment {
             if let text = String(data: buffer, encoding: .utf8) {
                 for line in text.split(separator: "\n") {
                     if line.contains("\"id\":2") || line.contains("\"id\": 2") {
-                        return QuotaParsers.parseCodexAppServerReply(String(line), now: now)
+                        return String(line)
                     }
                 }
             }
@@ -1069,6 +1088,136 @@ public struct NativeQuotaEnvironment: QuotaEnvironment {
                 isAuxiliaryPool: pool.isAuxiliary
             )
         }
+    }
+
+    // MARK: - Limit reset credits
+
+    public func collectResetCredits() async -> [ResetCreditInventory] {
+        guard allowLiveCLI else { return [] }
+        let targets = buildTargets(config: loadConfig())
+        return await withTaskGroup(of: ResetCreditInventory?.self) { group in
+            for target in targets {
+                group.addTask {
+                    switch target {
+                    case let .claude(seatID, dirURL, _, _, _, _, disabled):
+                        guard !disabled else { return nil }
+                        return await self.claudeResetCredits(seatID: seatID, dirURL: dirURL)
+                    case let .codex(seatID, dirURL, _, _, _, binary, _, disabled):
+                        guard !disabled else { return nil }
+                        return self.codexResetCredits(seatID: seatID, codexDir: dirURL, binaryOverride: binary)
+                    case let .agy(prefix, binaryPath, _, isolated, _, _, _, disabled):
+                        guard !disabled else { return nil }
+                        return self.agyCredits(prefix: prefix, binaryPath: binaryPath, isolated: isolated)
+                    }
+                }
+            }
+            var all: [ResetCreditInventory] = []
+            for await inventory in group {
+                if let inventory { all.append(inventory) }
+            }
+            return all
+        }
+    }
+
+    private func codexResetCredits(seatID: String, codexDir: URL, binaryOverride: String?) -> ResetCreditInventory? {
+        guard let bin = binaryOverride ?? findExecutable(named: "codex") else { return nil }
+        let isDefault = codexDir.standardizedFileURL == homeURL.appendingPathComponent(".codex").standardizedFileURL
+        guard let reply = runCodexRateLimitsRequest(binary: bin, codexHome: isDefault ? nil : codexDir.path),
+              let resets = ResetCreditParsers.parseCodexAppServerReply(reply, now: now()) else {
+            return nil
+        }
+        return ResetCreditInventory(id: seatID, vendor: .codex, resets: resets)
+    }
+
+    /// Claude Code's `claude -p /usage` doesn't list banked resets, so read them from the same OAuth usage
+    /// endpoint Claude's settings page uses, with the token Claude Code already stores.
+    private func claudeResetCredits(seatID: String, dirURL: URL) async -> ResetCreditInventory? {
+        guard let token = claudeAccessToken(dirURL: dirURL),
+              let url = URL(string: "https://api.anthropic.com/api/oauth/usage?cedar_ember=1") else {
+            return nil
+        }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("oauth-2025-04-20", forHTTPHeaderField: "anthropic-beta")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        // Claude only lists resets for Claude Code surfaces, which it identifies by User-Agent.
+        request.setValue("claude-cli/\(claudeCodeVersion()) (external, cli)", forHTTPHeaderField: "User-Agent")
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.finishTasksAndInvalidate() }
+        guard let (data, response) = try? await session.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let resets = ResetCreditParsers.parseClaudeUsageResponse(data, now: now()) else {
+            return nil
+        }
+        return ResetCreditInventory(id: seatID, vendor: .claude, resets: resets)
+    }
+
+    /// Installed Claude Code version (e.g. `2.1.332`), from `claude --version`.
+    private func claudeCodeVersion() -> String {
+        guard let bin = findExecutable(named: "claude"),
+              let out = runProcess(
+                  executable: bin,
+                  arguments: ["--version"],
+                  environment: standardEnvironment(),
+                  workingDirectory: FileManager.default.temporaryDirectory,
+                  timeout: 5
+              ),
+              let version = out.split(whereSeparator: \.isWhitespace).first,
+              version.first?.isNumber == true else {
+            return "2.1.0"
+        }
+        return String(version)
+    }
+
+    /// Claude Code's OAuth access token for a config dir: `.credentials.json` when present, else the login
+    /// keychain item Claude Code writes (suffixed with a hash of `CLAUDE_CONFIG_DIR` for non-default dirs).
+    /// Expired tokens are skipped rather than refreshed, so Headroom never rotates Claude Code's credentials.
+    private func claudeAccessToken(dirURL: URL) -> String? {
+        var raw = try? Data(contentsOf: dirURL.appendingPathComponent(".credentials.json"))
+        if raw == nil {
+            let isDefault = dirURL.standardizedFileURL == homeURL.appendingPathComponent(".claude").standardizedFileURL
+            var service = "Claude Code-credentials"
+            if !isDefault {
+                let digest = SHA256.hash(data: Data(dirURL.path.utf8))
+                service += "-" + digest.map { String(format: "%02x", $0) }.joined().prefix(8)
+            }
+            raw = runProcess(
+                executable: "/usr/bin/security",
+                arguments: ["find-generic-password", "-s", service, "-w"],
+                environment: standardEnvironment(),
+                workingDirectory: FileManager.default.temporaryDirectory,
+                timeout: 5
+            )?.data(using: .utf8)
+        }
+        guard let raw,
+              let root = try? JSONSerialization.jsonObject(with: raw) as? [String: Any],
+              let oauth = root["claudeAiOauth"] as? [String: Any],
+              let token = oauth["accessToken"] as? String, !token.isEmpty else {
+            return nil
+        }
+        if let expiresAtMs = (oauth["expiresAt"] as? NSNumber)?.doubleValue, expiresAtMs / 1000 <= now() {
+            return nil
+        }
+        return token
+    }
+
+    private func agyCredits(prefix: String, binaryPath: String?, isolated: Bool) -> ResetCreditInventory? {
+        guard let bin = binaryPath else { return nil }
+        var env = standardEnvironment()
+        if !isolated {
+            env.removeValue(forKey: "AGY_CLI_FORCE_FILE_TOKEN_STORAGE")
+            env.removeValue(forKey: "AGY_PROFILE")
+        }
+        guard let out = runProcess(
+            executable: bin,
+            arguments: ["-p", "/credits"],
+            environment: env,
+            workingDirectory: FileManager.default.temporaryDirectory,
+            timeout: max(liveTimeoutSeconds, 18.0)
+        ), let credits = ResetCreditParsers.parseAgyCredits(out) else {
+            return nil
+        }
+        return ResetCreditInventory(id: prefix, vendor: .antigravity, aiCredits: credits)
     }
 
     // MARK: - Path & process utilities
