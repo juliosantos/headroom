@@ -122,7 +122,7 @@ private struct SeatRowView: View {
                 HStack(spacing: 0) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(seat.reading.name)
-                            .font(.system(size: 12, weight: seat.isBest ? .semibold : .medium))
+                            .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
                             .truncationMode(.tail)
@@ -157,7 +157,7 @@ private struct SeatRowView: View {
             .padding(.horizontal, 8)
             .contentShape(Rectangle())
         }
-        .buttonStyle(SeatRowButtonStyle(isBest: seat.isBest, isFocused: isFocused, hovering: hovering))
+        .buttonStyle(SeatRowButtonStyle(isFocused: isFocused, hovering: hovering))
         .focusEffectDisabled()
         .onHover { hovering = $0 }
         .padding(.horizontal, 8)
@@ -267,8 +267,8 @@ private struct ScorePill: View {
     }
 }
 
+/// The best seat isn't highlighted here; its ★ pill in the headroom column marks it.
 private struct SeatRowButtonStyle: ButtonStyle {
-    let isBest: Bool
     let isFocused: Bool
     let hovering: Bool
 
@@ -276,7 +276,6 @@ private struct SeatRowButtonStyle: ButtonStyle {
         configuration.label
             .background {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(isBest ? 0.22 : 0))
                     RoundedRectangle(cornerRadius: 6).fill(.quaternary).opacity(hovering ? 1 : 0)
                     RoundedRectangle(cornerRadius: 6).fill(.tertiary).opacity(configuration.isPressed ? 1 : 0)
                 }
