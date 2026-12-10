@@ -82,7 +82,11 @@ public final class HeadroomModel {
     @ObservationIgnored private let speedSyncTTL: TimeInterval = 300
     @ObservationIgnored private var resetCreditsTask: Task<Void, Never>?
     @ObservationIgnored private var resetCreditsFetchedAt: TimeInterval?
+    @ObservationIgnored private var resetCreditsCheckedAt: TimeInterval?
+    @ObservationIgnored private var hasCollected = false
     @ObservationIgnored private let resetCreditsTTL: TimeInterval = 300
+    /// How often resets are fetched in the background for the phone export when the panel stays closed.
+    @ObservationIgnored private let exportResetCreditsTTL: TimeInterval = 1800
 
     public init(
         environment: any QuotaEnvironment,
@@ -247,6 +251,9 @@ public final class HeadroomModel {
             refreshSpeed(forceSync: true)
             if isOpen { refreshResetCredits(force: true) }
         }
+        if isExporting {
+            refreshResetCredits(force: false, maxAge: exportResetCreditsTTL)
+        }
         refreshTask?.cancel()
         isRefreshing = true
         let env = environment
@@ -255,9 +262,6 @@ public final class HeadroomModel {
             guard !Task.isCancelled else { return }
             let cfg = env.loadConfig()
             let next = HeadroomScorer.score(readings: readings, config: cfg, now: env.now())
-            if let dir = cfg.exportDirectory, !dir.isEmpty {
-                SnapshotExporter.write(next, config: cfg, toDirectory: dir)
-            }
             await MainActor.run {
                 guard let self else { return }
                 let oldCount = self.snapshot.seats.count
@@ -265,7 +269,9 @@ public final class HeadroomModel {
                 self.config = cfg
                 self.allReadings = readings
                 self.snapshot = next
+                self.hasCollected = true
                 self.isRefreshing = false
+                self.exportIfConfigured()
                 if self.isOpen && (next.seats.count != oldCount || self.vendorGroups.count != oldGroups) {
                     self.onPanelEvent?(.sizeChanged)
                 }
@@ -275,10 +281,10 @@ public final class HeadroomModel {
         return task
     }
 
-    /// Fetches banked limit resets unless a fetch within the last five minutes already did.
+    /// Fetches banked limit resets unless a fetch started within `maxAge` (default five minutes).
     @discardableResult
-    public func refreshResetCredits(force: Bool) -> Task<Void, Never> {
-        if !force, let last = resetCreditsFetchedAt, environment.now() - last < resetCreditsTTL {
+    public func refreshResetCredits(force: Bool, maxAge: TimeInterval? = nil) -> Task<Void, Never> {
+        if !force, let last = resetCreditsFetchedAt, environment.now() - last < (maxAge ?? resetCreditsTTL) {
             return resetCreditsTask ?? Task {}
         }
         resetCreditsTask?.cancel()
@@ -293,6 +299,8 @@ public final class HeadroomModel {
                 // A seat whose fetch failed keeps its last known inventory.
                 let fetchedIDs = Set(inventories.map(\.id))
                 self.resetCredits = inventories + self.resetCredits.filter { !fetchedIDs.contains($0.id) }
+                self.resetCreditsCheckedAt = env.now()
+                self.exportIfConfigured()
                 if self.isOpen && self.resetCreditRows.count != oldRows {
                     self.onPanelEvent?(.sizeChanged)
                 }
@@ -360,6 +368,22 @@ public final class HeadroomModel {
         }
         speedTask = task
         return task
+    }
+
+    private var isExporting: Bool {
+        config.exportDirectory?.isEmpty == false
+    }
+
+    private func exportIfConfigured() {
+        // Never overwrite the last export with the empty placeholder before the first collection lands.
+        guard hasCollected, let dir = config.exportDirectory, !dir.isEmpty else { return }
+        SnapshotExporter.write(
+            snapshot,
+            config: config,
+            resetCredits: resetCredits,
+            resetCreditsCheckedAt: resetCreditsCheckedAt,
+            toDirectory: dir
+        )
     }
 
     // MARK: - Subscription Config Mutations

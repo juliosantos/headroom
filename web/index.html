@@ -119,6 +119,18 @@
   .idle { color: var(--faint); }
   .note { margin-top: 6px; font-size: 13px; color: var(--caption); }
   .empty { color: var(--faint); text-align: center; padding: 40px 0; }
+  .sect { display: flex; align-items: baseline; justify-content: space-between; margin: 20px 4px 8px; }
+  .sect h2 { font-size: 13px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--caption); margin: 0; }
+  .sect span { font-size: 12px; color: var(--faint); }
+  .card.resets { padding: 4px 14px; }
+  .rrow { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 10px; padding: 10px 0; }
+  .rrow + .rrow { border-top: 1px solid var(--line); }
+  .rrow .logo { width: 26px; height: 26px; }
+  .rrow .logo img { width: 16px; height: 16px; }
+  .rrow .count { text-align: right; font-weight: 650; }
+  .rrow .count.none { color: var(--faint); font-weight: 500; }
+  .rrow .exp { text-align: right; font-size: 13px; color: var(--faint); }
+  .rrow .exp.soon { color: var(--amber); font-weight: 600; }
   footer { margin-top: 16px; font-size: 12px; color: var(--faint); text-align: center; }
 </style>
 </head>
@@ -136,6 +148,10 @@
   </header>
   <div id="warn" class="warn" hidden></div>
   <section class="cards" id="cards" aria-live="polite"></section>
+  <section id="resets" hidden>
+    <div class="sect"><h2>Limit resets</h2><span id="resets-age"></span></div>
+    <div class="card resets" id="resets-list"></div>
+  </section>
   <footer id="foot"></footer>
 </main>
 <script>
@@ -294,7 +310,36 @@
       </article>`;
     }).join("") || `<div class="empty">No subscriptions found.</div>`;
 
+    renderResets(now);
     $("foot").textContent = `Score = weekly % left − ${data.dailyPacePct}% × days until reset`;
+  }
+
+  function renderResets(now) {
+    const items = (data && data.resetCredits) || [];
+    $("resets").hidden = items.length === 0;
+    if (!items.length) return;
+    const checked = data.resetCreditsCheckedAt;
+    $("resets-age").textContent = checked ? `checked ${ago(now - checked)}` : "";
+    $("resets-list").innerHTML = items.map((r) => {
+      const logo = LOGOS[r.vendor];
+      let count, lines = [];
+      if (r.aiCredits != null) {
+        count = `<div class="count${r.aiCredits ? "" : " none"}">${esc(r.aiCredits.toLocaleString())} AI credits</div>`;
+      } else {
+        const left = (r.resets || []).filter((e) => e == null || e > now);
+        count = left.length
+          ? `<div class="count">${left.length} reset${left.length === 1 ? "" : "s"}</div>`
+          : `<div class="count none">None</div>`;
+        lines = left.map((e) => e == null
+          ? `<div class="exp">never expires</div>`
+          : `<div class="exp${e - now < 86400 ? " soon" : ""}">expires in ${countdown(e, now)} · ${esc(resetAt(e))}</div>`);
+      }
+      return `<div class="rrow">
+        <div class="logo">${logo ? `<img src="${logo}" alt="">` : ""}</div>
+        <div class="name">${esc(r.name)}</div>
+        <div>${count}${lines.join("")}</div>
+      </div>`;
+    }).join("");
   }
 
   async function load() {
