@@ -247,13 +247,10 @@
     return "neutral";
   }
 
+  const byName = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
+
   function order(seats) {
-    const rank = { available: 0, deferred: 1, throttled: 2, unknown: 3 };
-    return [...seats].sort((a, b) =>
-      (b.isBest - a.isBest) ||
-      (rank[a.state] - rank[b.state]) ||
-      ((b.score ?? -1e9) - (a.score ?? -1e9)) ||
-      a.name.localeCompare(b.name));
+    return [...seats].sort((a, b) => byName.compare(a.name, b.name) || byName.compare(a.id, b.id));
   }
 
   function render() {
