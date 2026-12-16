@@ -50,6 +50,27 @@ struct QuotaParsersTests {
         #expect(limits.sevenDay?.resetsAt != nil)
     }
 
+    @Test("Parses `claude -p /usage` output with elapsed-time middle segments")
+    func parseClaudeUsageTextWithElapsedSegment() throws {
+        // 2026-12-16T08:21:00Z (Europe/Lisbon is UTC+0 in December)
+        let now: TimeInterval = 1_797_409_260
+        let text = """
+        You are currently using your subscription to power your Claude Code usage
+
+        Current session: 57% used · 4h 34m of 5h · resets Dec 16 at 8:50am (Europe/Lisbon)
+        Current week (all models): 61% used · day 7 of 7 · resets Dec 16 at 5pm (Europe/Lisbon)
+        Current week (sonnet): 12% used · day 7 of 7 · resets Dec 16 at 5pm (Europe/Lisbon)
+        """
+        let limits = try #require(QuotaParsers.parseClaudeUsageOutput(text, now: now))
+        #expect(limits.fiveHour?.used == 57)
+        #expect(limits.sevenDay?.used == 61)
+        #expect(limits.extraLabel == "Sonnet 12%")
+        // 08:50:00Z is 29m (1740s) after 08:21:00Z
+        #expect(limits.fiveHour?.resetsAt == now + 29 * 60)
+        // 17:00:00Z is 8h 39m (31140s) after 08:21:00Z
+        #expect(limits.sevenDay?.resetsAt == now + (8 * 60 + 39) * 60)
+    }
+
     @Test("Parses Codex app-server JSON-RPC reply")
     func parseCodexAppServer() throws {
         let now: TimeInterval = 1_796_410_800
