@@ -76,12 +76,22 @@
     margin: 0 auto;
     padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 28px);
   }
-  header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+  header { margin-bottom: 10px; }
   h1 { font-size: 26px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
   h1 b { color: var(--green); font-weight: 700; }
-  .meta {
-    margin-top: 4px; font-size: 13px; color: var(--faint);
-    background: none; border: 0; padding: 0; font-family: inherit; cursor: pointer; text-align: left;
+  .meta { margin-top: 4px; font-size: 13px; color: var(--faint); }
+  .controls { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+  #refresh {
+    display: inline-flex; gap: 6px; align-items: center; justify-content: center;
+    min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px;
+    background: var(--pos-bg); color: var(--blue); cursor: pointer;
+    font: inherit; font-size: 14px; font-weight: 600;
+  }
+  #refresh svg { width: 17px; height: 17px; }
+  #refresh:disabled { opacity: .7; cursor: wait; }
+  @media (prefers-reduced-motion: no-preference) {
+    #refresh:disabled svg { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
   }
   .seg { display: inline-flex; background: var(--seg-bg); border-radius: 9px; padding: 2px; flex: none; margin-top: 2px; }
   .seg button {
@@ -131,15 +141,22 @@
 <body>
 <main>
   <header>
-    <div>
-      <h1 id="headline">Headroom</h1>
-      <button class="meta" id="meta" type="button" title="Refresh now">Loading…</button>
-    </div>
-    <div class="seg" role="group" aria-label="Show percentage">
-      <button type="button" data-mode="left">Left</button>
-      <button type="button" data-mode="used">Used</button>
+    <h1 id="headline">Headroom</h1>
+    <div class="meta" id="meta">Loading…</div>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Show percentage">
+        <button type="button" data-mode="left">Left</button>
+        <button type="button" data-mode="used">Used</button>
+      </div>
+      <button type="button" id="refresh">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>
+        </svg>
+        <span id="refreshLabel" aria-live="polite">Refresh</span>
+      </button>
     </div>
   </header>
+  <div id="error" class="warn" role="alert" hidden></div>
   <div id="warn" class="warn" hidden></div>
   <section class="cards" id="cards" aria-live="polite"></section>
   <footer id="foot"></footer>
@@ -151,7 +168,8 @@
   const LOGOS = { antigravity: "logos/antigravity.svg", claude: "logos/claude.svg", codex: "logos/codex.svg" };
 
   let data = null;
-  let lastError = null;
+  let canRefresh = false;
+  let feedbackTimer;
   let mode = "left";
   try { mode = localStorage.getItem("headroom.mode") === "used" ? "used" : "left"; } catch (_) {}
 
@@ -260,8 +278,7 @@
 
     if (!data) {
       $("headline").textContent = "Headroom";
-      $("meta").textContent = lastError ? "Couldn’t load usage · tap to retry" : "Loading…";
-      $("cards").innerHTML = lastError ? `<div class="empty">${esc(lastError)}</div>` : "";
+      $("meta").textContent = $("error").hidden ? "Loading…" : "Usage unavailable";
       warn.hidden = true;
       return;
     }
@@ -269,7 +286,7 @@
     const age = now - data.generatedAt;
     const best = data.seats.find((s) => s.isBest);
     $("headline").innerHTML = best ? `Spend <b>${esc(best.name)}</b> next` : "All seats throttled";
-    $("meta").textContent = `Updated ${ago(age)}${data.host ? ` on ${data.host}` : ""}${lastError ? " · offline" : ""}`;
+    $("meta").textContent = `Updated ${ago(age)}${data.host ? ` on ${data.host}` : ""}`;
 
     if (age > STALE_S) {
       warn.hidden = false;
@@ -326,16 +343,41 @@
       <div class="reset">${expiries.join("")}</div></div>`;
   }
 
-  async function load() {
+  async function load(manual = false) {
+    const button = $("refresh");
+    if (button.disabled) return;
+    button.disabled = true;
+    clearTimeout(feedbackTimer);
+    const label = $("refreshLabel");
+    label.textContent = manual ? "Refreshing…" : "Refresh";
+    const live = manual && canRefresh;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), live ? 30_000 : 10_000);
     try {
-      const res = await fetch(`usage.json?t=${Date.now()}`, { cache: "no-store" });
-      if (!res.ok) throw new Error(`usage.json: HTTP ${res.status}`);
-      data = await res.json();
-      lastError = null;
+      const options = { cache: "no-store", signal: controller.signal };
+      const res = live
+        ? await fetch("refresh", { ...options, method: "POST", headers: { "X-Headroom-Refresh": "1" } })
+        : await fetch(`usage.json?t=${Date.now()}`, options);
+      if (res.status === 429) throw new Error("Please wait 30 seconds between live refreshes.");
+      if (!res.ok) throw new Error();
+      const next = await res.json();
+      if (!Array.isArray(next.seats) || !Number.isFinite(next.generatedAt)) throw new Error();
+      data = next;
+      canRefresh = res.headers.get("X-Headroom-Refresh") === "1";
+      $("error").hidden = true;
+      if (manual) {
+        label.textContent = live ? "Refreshed" : "Reloaded";
+        feedbackTimer = setTimeout(() => { label.textContent = "Refresh"; }, 1800);
+      }
     } catch (e) {
-      lastError = e && e.message ? e.message : String(e);
+      label.textContent = "Refresh";
+      $("error").textContent = e.message || "Couldn’t refresh usage. Try again.";
+      $("error").hidden = false;
+    } finally {
+      clearTimeout(timeout);
+      button.disabled = false;
+      render();
     }
-    render();
   }
 
   document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
@@ -343,7 +385,7 @@
     try { localStorage.setItem("headroom.mode", mode); } catch (_) {}
     render();
   }));
-  $("meta").addEventListener("click", load);
+  $("refresh").addEventListener("click", () => load(true));
   document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
   setInterval(() => { if (!document.hidden) load(); }, POLL_MS);
   setInterval(() => { if (!document.hidden) render(); }, 15_000);

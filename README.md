@@ -111,6 +111,14 @@ Set `exportDirectory` in `~/.config/headroom/config.json` and Headroom writes `u
 
 Copy the contents of [`web/`](web) into the same directory and serve it, for example on a Tailscale network with `tailscale serve`. The page shows each subscription's 5-hour and weekly quota with both the countdown and the local reset time, follows light and dark mode, and can be added to an iPhone Home Screen. It polls `usage.json` every minute and warns when the numbers are more than 20 minutes old.
 
+On a static host, **Refresh** reloads the latest export. To let the button request fresh quotas from the providers, run the included server as the same macOS user running Headroom, with the export directory as its argument.
+
+```bash
+python3 scripts/serve-dashboard.py ~/headroom-web
+```
+
+The server listens on `127.0.0.1:51646`. Point a private reverse proxy such as Tailscale Serve at that address. Keep access limited to trusted devices. Anyone with access can read your usage and request a live check once every 30 seconds. Headroom runs the check in the logged-in Mac session. The page keeps the last snapshot visible if the check times out. Automatic polling only reads the export.
+
 `scripts/make-web-icons.swift` regenerates the Home Screen icons.
 
 ## Build from source

@@ -1,10 +1,12 @@
 import AppKit
 import HeadroomCore
+import notify
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var controller: StatusItemController?
     private var model: HeadroomModel?
+    private var refreshToken: Int32 = -1
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let options = LaunchOptions(arguments: CommandLine.arguments)
@@ -18,6 +20,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.model = model
         self.controller = controller
         model.start()
+
+        // The optional phone server can request a live refresh in the signed-in GUI session.
+        if !options.demo, options.screenshotPath == nil, model.config.exportDirectory?.isEmpty == false {
+            notify_register_dispatch("user.uid.\(getuid()).com.strml.headroom.refresh", &refreshToken, .main) { [weak model] _ in
+                Task { @MainActor in
+                    guard let model, model.config.exportDirectory?.isEmpty == false else { return }
+                    model.refresh(forceLive: true)
+                }
+            }
+        }
 
         if let screenshotPath = options.screenshotPath {
             Task {
@@ -42,5 +54,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 controller.open()
             }
         }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        if refreshToken >= 0 { notify_cancel(refreshToken) }
     }
 }
