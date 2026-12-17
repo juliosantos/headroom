@@ -174,10 +174,15 @@ struct SettingsSheetView: View {
     private var subscriptionsTab: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Toggle("Auto-discover local CLIs", isOn: autoDiscoverBinding)
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
-                    .font(.system(size: 11.5))
+                if let remote = model.config.remoteName {
+                    Text("Reading usage from \(remote)")
+                        .font(.system(size: 11.5))
+                } else {
+                    Toggle("Auto-discover local CLIs", isOn: autoDiscoverBinding)
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .font(.system(size: 11.5))
+                }
                 Spacer()
                 Button("Edit JSON…") {
                     openConfigFile()
@@ -203,9 +208,11 @@ struct SettingsSheetView: View {
             }
             .frame(maxHeight: .infinity)
 
-            Divider()
+            if model.config.remoteName == nil {
+                Divider()
 
-            addSubscriptionForm
+                addSubscriptionForm
+            }
         }
     }
 

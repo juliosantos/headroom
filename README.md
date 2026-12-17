@@ -121,6 +121,16 @@ The server listens on `127.0.0.1:51646`. Point a private reverse proxy such as T
 
 `scripts/make-web-icons.swift` regenerates the Home Screen icons.
 
+## Read usage from another Mac (optional)
+
+A Mac without signed-in CLIs can show the usage of one that has them. Set up the phone dashboard above on the signed-in Mac, then put its address in `~/.config/headroom/config.json` on the other one:
+
+```json
+{ "remoteURL": "https://mac-mini.example.ts.net" }
+```
+
+Headroom then reads only that export and never runs local CLIs. **Refresh** asks the other Mac for a live check when it runs `serve-dashboard.py`. While that Mac is unreachable, the last export stays visible with its real age. Scores use the policy in the local config.
+
 ## Build from source
 
 Runs on macOS 13+ on Apple silicon and Intel. Building requires Xcode 16+ (Swift 6).

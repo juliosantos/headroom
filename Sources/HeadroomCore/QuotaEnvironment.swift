@@ -360,6 +360,9 @@ public struct NativeQuotaEnvironment: QuotaEnvironment {
 
     public func collect(forceLive: Bool) async -> [SeatReading] {
         let config = loadConfig()
+        if let remote = remoteSource(config: config) {
+            return await remote.document(forceLive: forceLive)?.readings(now: now()) ?? []
+        }
         let currentNow = now()
         let targets = buildTargets(config: config)
 
@@ -425,6 +428,14 @@ public struct NativeQuotaEnvironment: QuotaEnvironment {
             }
             return all
         }
+    }
+
+    private func remoteSource(config: HeadroomConfig) -> RemoteUsageSource? {
+        guard let url = config.remoteBaseURL else { return nil }
+        return RemoteUsageSource(
+            baseURL: url,
+            cacheURL: homeURL.appendingPathComponent(".cache/headroom/\(url.host ?? "remote").json")
+        )
     }
 
     public func isSpeedToolAvailable() -> Bool {
@@ -1102,8 +1113,12 @@ public struct NativeQuotaEnvironment: QuotaEnvironment {
     // MARK: - Limit reset credits
 
     public func collectResetCredits() async -> [ResetCreditInventory] {
+        let config = loadConfig()
+        if let remote = remoteSource(config: config) {
+            return await remote.document(forceLive: false)?.resetCreditInventories ?? []
+        }
         guard allowLiveCLI else { return [] }
-        let targets = buildTargets(config: loadConfig())
+        let targets = buildTargets(config: config)
         return await withTaskGroup(of: ResetCreditInventory?.self) { group in
             for target in targets {
                 group.addTask {

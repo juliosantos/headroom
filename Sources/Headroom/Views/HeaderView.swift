@@ -71,7 +71,7 @@ private struct StatsRow: View {
                     text: UsageFormatting.age(model.snapshot.newestAgeSeconds)
                 )
             } else {
-                Text("Waiting for local usage caches")
+                Text(model.config.remoteName.map { "Waiting for \($0)" } ?? "Waiting for local usage caches")
                     .font(.system(size: 11))
                     .foregroundStyle(HeadroomPalette.caption)
             }

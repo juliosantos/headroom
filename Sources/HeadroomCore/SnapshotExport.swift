@@ -77,7 +77,7 @@ public enum SnapshotExporter {
     }
 }
 
-public struct ExportDocument: Encodable, Sendable {
+public struct ExportDocument: Codable, Sendable {
     public var version = 1
     public let generatedAt: TimeInterval
     public let host: String
@@ -87,7 +87,7 @@ public struct ExportDocument: Encodable, Sendable {
     public let resetCreditsCheckedAt: TimeInterval?
 }
 
-public struct ExportResetCredits: Encodable, Sendable {
+public struct ExportResetCredits: Codable, Sendable {
     public let id: String
     public let vendor: String
     public let name: String
@@ -122,7 +122,7 @@ public struct ExportResetCredits: Encodable, Sendable {
     }
 }
 
-public struct ExportWindow: Encodable, Sendable {
+public struct ExportWindow: Codable, Sendable {
     public let used: Double
     public let lengthHours: Double
     public let resetsAt: TimeInterval?
@@ -139,12 +139,12 @@ public struct ExportWindow: Encodable, Sendable {
     }
 }
 
-public struct ExportExtra: Encodable, Sendable {
+public struct ExportExtra: Codable, Sendable {
     public let name: String
     public let used: Double
 }
 
-public struct ExportSeat: Encodable, Sendable {
+public struct ExportSeat: Codable, Sendable {
     public let id: String
     public let vendor: String
     public let name: String

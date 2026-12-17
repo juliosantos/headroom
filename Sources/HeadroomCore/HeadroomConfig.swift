@@ -90,6 +90,8 @@ public struct HeadroomConfig: Codable, Equatable, Sendable {
     /// When set, each refresh writes the scored snapshot to `<exportDirectory>/usage.json`
     /// (consumed by the phone dashboard in `web/`). `~` is expanded.
     public var exportDirectory: String?
+    /// When set, all usage comes from another Mac's export served at this URL instead of local CLIs and caches.
+    public var remoteURL: String?
 
     public init(
         dailyPacePct: Double = 14.0,
@@ -100,7 +102,8 @@ public struct HeadroomConfig: Codable, Equatable, Sendable {
         subscriptions: [SubscriptionEntry] = [],
         seats: [String: SeatPolicy] = [:],
         vendorBonus: [String: Double] = [:],
-        exportDirectory: String? = nil
+        exportDirectory: String? = nil,
+        remoteURL: String? = nil
     ) {
         self.dailyPacePct = dailyPacePct
         self.floorPct = floorPct
@@ -111,6 +114,19 @@ public struct HeadroomConfig: Codable, Equatable, Sendable {
         self.seats = seats
         self.vendorBonus = vendorBonus
         self.exportDirectory = exportDirectory
+        self.remoteURL = remoteURL
+    }
+
+    /// Parsed `remoteURL`, or `nil` when usage is read locally.
+    public var remoteBaseURL: URL? {
+        guard let raw = remoteURL?.trimmingCharacters(in: .whitespacesAndNewlines),
+              let url = URL(string: raw), url.host?.isEmpty == false else { return nil }
+        return url
+    }
+
+    /// Short name of the Mac usage is read from, e.g. `mac-mini`.
+    public var remoteName: String? {
+        remoteBaseURL?.host?.components(separatedBy: ".").first
     }
 
     public static let `default` = HeadroomConfig()
@@ -177,7 +193,8 @@ public struct HeadroomConfig: Codable, Equatable, Sendable {
             subscriptions: partial.subscriptions ?? [],
             seats: partial.seats ?? [:],
             vendorBonus: partial.vendorBonus ?? [:],
-            exportDirectory: partial.exportDirectory
+            exportDirectory: partial.exportDirectory,
+            remoteURL: partial.remoteURL
         )
     }
 
@@ -203,4 +220,5 @@ private struct PartialHeadroomConfig: Codable {
     var seats: [String: SeatPolicy]?
     var vendorBonus: [String: Double]?
     var exportDirectory: String?
+    var remoteURL: String?
 }

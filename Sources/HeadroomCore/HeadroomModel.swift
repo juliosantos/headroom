@@ -236,6 +236,9 @@ public final class HeadroomModel: ObservableObject {
             }
         }
         if snapshot.seats.isEmpty {
+            if let remote = config.remoteName {
+                return isRefreshing ? "Reading usage from \(remote)…" : "No usage from \(remote)"
+            }
             return isRefreshing ? "Reading local subscription caches…" : "No active subscriptions"
         }
         return "All seats throttled or reserved"
