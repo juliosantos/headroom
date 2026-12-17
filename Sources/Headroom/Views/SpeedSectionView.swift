@@ -2,7 +2,7 @@ import HeadroomCore
 import SwiftUI
 
 struct SpeedSectionView: View {
-    let model: HeadroomModel
+    @ObservedObject var model: HeadroomModel
 
     private static let colDecodeWidth: CGFloat = 77
     private static let colDeltaWidth: CGFloat = 47
@@ -87,7 +87,7 @@ struct SpeedSectionView: View {
                                 )
                         }
                         .buttonStyle(.plain)
-                        .focusEffectDisabled()
+                        .hidesFocusEffect()
                     }
                 }
             }
@@ -108,7 +108,7 @@ struct SpeedSectionView: View {
                     .background(Capsule().fill(Color.primary.opacity(0.08)))
                 }
                 .buttonStyle(.plain)
-                .focusEffectDisabled()
+                .hidesFocusEffect()
                 .help(model.speedExpanded ? "Show top \(HeadroomModel.collapsedSpeedLimit) models" : "Show all \(snapshot.models.count) models")
             }
         }
@@ -207,7 +207,7 @@ private struct SpeedRowView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(SpeedRowButtonStyle(isExpanded: isExpanded, hovering: hovering))
-        .focusEffectDisabled()
+        .hidesFocusEffect()
         .onHover { hovering = $0 }
         .padding(.horizontal, 8)
         .help(tooltipText)

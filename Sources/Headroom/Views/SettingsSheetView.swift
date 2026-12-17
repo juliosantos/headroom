@@ -10,7 +10,7 @@ private enum SettingsTab: String, CaseIterable, Identifiable {
 }
 
 struct SettingsSheetView: View {
-    let model: HeadroomModel
+    @ObservedObject var model: HeadroomModel
     @State private var tab: SettingsTab = .display
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
 
@@ -42,7 +42,7 @@ struct SettingsSheetView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
-                    .focusEffectDisabled()
+                    .hidesFocusEffect()
                 }
 
                 if tab == .display {
@@ -378,7 +378,7 @@ struct SettingsSheetView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .focusEffectDisabled()
+        .hidesFocusEffect()
     }
 
     private var displayModeBinding: Binding<UsageDisplayMode> {

@@ -6,7 +6,7 @@
 
 **A tiny macOS menu bar app that tracks 5-hour and 7-day usage across Claude Code, Codex, and Antigravity - and tells you which subscription to spend next.**
 
-![macOS 14+](https://img.shields.io/badge/macOS-14%2B-111?style=for-the-badge&logo=apple)
+![macOS 13+](https://img.shields.io/badge/macOS-13%2B-111?style=for-the-badge&logo=apple)
 ![Swift 6](https://img.shields.io/badge/Swift-6-f05138?style=for-the-badge&logo=swift&logoColor=white)
 ![Zero Dependencies](https://img.shields.io/badge/deps-0-2ea44f?style=for-the-badge)
 
@@ -123,7 +123,9 @@ The server listens on `127.0.0.1:51646`. Point a private reverse proxy such as T
 
 ## Build from source
 
-Requires macOS 14+ and Xcode 16+ (Swift 6).
+Runs on macOS 13+ on Apple silicon and Intel. Building requires Xcode 16+ (Swift 6).
+
+For an older Intel Mac that cannot run Xcode 16, run `UNIVERSAL=1 scripts/bundle.sh` on another Mac and copy `build/Headroom.app` over.
 
 ```bash
 swift test                                        # unit tests for parsers, scorer, and panel model

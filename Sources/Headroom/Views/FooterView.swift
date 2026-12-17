@@ -3,7 +3,7 @@ import HeadroomCore
 import SwiftUI
 
 struct FooterView: View {
-    let model: HeadroomModel
+    @ObservedObject var model: HeadroomModel
 
     var body: some View {
         HStack(spacing: 4) {
@@ -62,6 +62,6 @@ private struct FooterButtonBody: View {
                     .opacity(configuration.isPressed ? 1 : hovering ? 0.8 : 0)
             }
             .onHover { hovering = $0 }
-            .focusEffectDisabled()
+            .hidesFocusEffect()
     }
 }

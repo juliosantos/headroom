@@ -1,5 +1,5 @@
+import Combine
 import Foundation
-import Observation
 
 public enum PanelKey: Equatable, Sendable {
     case escape
@@ -24,24 +24,23 @@ public struct ManagedSubscription: Identifiable, Equatable, Sendable {
 }
 
 @MainActor
-@Observable
-public final class HeadroomModel {
+public final class HeadroomModel: ObservableObject {
     public static let collapsedSpeedLimit = 6
 
-    public private(set) var snapshot: HeadroomSnapshot = .empty
-    public private(set) var speedSnapshot: SpeedSnapshot?
+    @Published public private(set) var snapshot: HeadroomSnapshot = .empty
+    @Published public private(set) var speedSnapshot: SpeedSnapshot?
     /// Banked limit resets, fetched only while the panel is open.
-    public private(set) var resetCredits: [ResetCreditInventory] = []
-    public private(set) var isRefreshingResetCredits = false
-    public private(set) var config: HeadroomConfig = .default
-    public private(set) var allReadings: [SeatReading] = []
-    public private(set) var isOpen = false
-    public private(set) var isRefreshing = false
-    public private(set) var isRefreshingSpeed = false
-    public private(set) var focusedSeatID: String?
-    public private(set) var copiedBanner: String?
-    public var showingSettings = false
-    public var speedExpanded = false {
+    @Published public private(set) var resetCredits: [ResetCreditInventory] = []
+    @Published public private(set) var isRefreshingResetCredits = false
+    @Published public private(set) var config: HeadroomConfig = .default
+    @Published public private(set) var allReadings: [SeatReading] = []
+    @Published public private(set) var isOpen = false
+    @Published public private(set) var isRefreshing = false
+    @Published public private(set) var isRefreshingSpeed = false
+    @Published public private(set) var focusedSeatID: String?
+    @Published public private(set) var copiedBanner: String?
+    @Published public var showingSettings = false
+    @Published public var speedExpanded = false {
         didSet {
             guard speedExpanded != oldValue else { return }
             if !speedExpanded {
@@ -53,14 +52,14 @@ public final class HeadroomModel {
             if isOpen { onPanelEvent?(.sizeChanged) }
         }
     }
-    public var speedSortOrder: SpeedSortOrder = .decode
-    public var expandedSpeedModelID: String? {
+    @Published public var speedSortOrder: SpeedSortOrder = .decode
+    @Published public var expandedSpeedModelID: String? {
         didSet {
             guard expandedSpeedModelID != oldValue else { return }
             if isOpen { onPanelEvent?(.sizeChanged) }
         }
     }
-    public var preferences: HeadroomPreferences {
+    @Published public var preferences: HeadroomPreferences {
         didSet {
             guard preferences != oldValue else { return }
             store.save(preferences)
@@ -70,25 +69,25 @@ public final class HeadroomModel {
         }
     }
 
-    @ObservationIgnored public var onPanelEvent: (@MainActor (PanelLifecycleEvent) -> Void)?
-    @ObservationIgnored public var onCopyCommand: (@MainActor (String) -> Void)?
+    public var onPanelEvent: (@MainActor (PanelLifecycleEvent) -> Void)?
+    public var onCopyCommand: (@MainActor (String) -> Void)?
 
-    @ObservationIgnored private let environment: any QuotaEnvironment
-    @ObservationIgnored private let store: any PreferencesStore
-    @ObservationIgnored private var refreshTask: Task<Void, Never>?
-    @ObservationIgnored private var speedTask: Task<Void, Never>?
-    @ObservationIgnored private var backgroundTask: Task<Void, Never>?
-    @ObservationIgnored private var resetWakeTask: Task<Void, Never>?
-    @ObservationIgnored private var bannerTask: Task<Void, Never>?
-    @ObservationIgnored private var lastSpeedSyncAt: TimeInterval = 0
-    @ObservationIgnored private let speedSyncTTL: TimeInterval = 300
-    @ObservationIgnored private var resetCreditsTask: Task<Void, Never>?
-    @ObservationIgnored private var resetCreditsFetchedAt: TimeInterval?
-    @ObservationIgnored private var resetCreditsCheckedAt: TimeInterval?
-    @ObservationIgnored private var hasCollected = false
-    @ObservationIgnored private let resetCreditsTTL: TimeInterval = 300
+    private let environment: any QuotaEnvironment
+    private let store: any PreferencesStore
+    private var refreshTask: Task<Void, Never>?
+    private var speedTask: Task<Void, Never>?
+    private var backgroundTask: Task<Void, Never>?
+    private var resetWakeTask: Task<Void, Never>?
+    private var bannerTask: Task<Void, Never>?
+    private var lastSpeedSyncAt: TimeInterval = 0
+    private let speedSyncTTL: TimeInterval = 300
+    private var resetCreditsTask: Task<Void, Never>?
+    private var resetCreditsFetchedAt: TimeInterval?
+    private var resetCreditsCheckedAt: TimeInterval?
+    private var hasCollected = false
+    private let resetCreditsTTL: TimeInterval = 300
     /// How often resets are fetched in the background for the phone export when the panel stays closed.
-    @ObservationIgnored private let exportResetCreditsTTL: TimeInterval = 1800
+    private let exportResetCreditsTTL: TimeInterval = 1800
 
     public init(
         environment: any QuotaEnvironment,

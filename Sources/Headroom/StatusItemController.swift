@@ -1,6 +1,6 @@
 import AppKit
+import Combine
 import HeadroomCore
-import Observation
 
 @MainActor
 final class StatusItemController: NSObject {
@@ -9,6 +9,8 @@ final class StatusItemController: NSObject {
     private let model: HeadroomModel
     private var outsideClickMonitor: Any?
     private var activationObserver: NSObjectProtocol?
+    private var modelSubscription: AnyCancellable?
+    private var updateScheduled = false
 
     init(model: HeadroomModel) {
         self.model = model
@@ -24,7 +26,9 @@ final class StatusItemController: NSObject {
             NSPasteboard.general.setString(cmd, forType: .string)
         }
         updateIcon()
-        trackObservation()
+        modelSubscription = model.objectWillChange.sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.scheduleUpdate() }
+        }
     }
 
     func open() {
@@ -272,25 +276,17 @@ final class StatusItemController: NSObject {
         }
     }
 
-    private func trackObservation() {
-        withObservationTracking {
-            _ = model.snapshot
-            _ = model.speedSnapshot
-            _ = model.speedExpanded
-            _ = model.speedSortOrder
-            _ = model.expandedSpeedModelID
-            _ = model.preferences
-            _ = model.showingSettings
-            _ = model.resetCredits
-            _ = model.isRefreshingResetCredits
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                guard let self else { return }
-                self.updateIcon()
-                if self.model.isOpen {
-                    self.panel.resize(to: self.desiredHeight(on: self.panel.screen))
-                }
-                self.trackObservation()
+    /// `objectWillChange` fires before the new value lands, so read the model on the next main-actor turn.
+    /// Changes made in the same turn share one update.
+    private func scheduleUpdate() {
+        guard !updateScheduled else { return }
+        updateScheduled = true
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.updateScheduled = false
+            self.updateIcon()
+            if self.model.isOpen {
+                self.panel.resize(to: self.desiredHeight(on: self.panel.screen))
             }
         }
     }

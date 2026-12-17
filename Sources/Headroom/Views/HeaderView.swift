@@ -2,7 +2,7 @@ import HeadroomCore
 import SwiftUI
 
 struct HeaderView: View {
-    let model: HeadroomModel
+    @ObservedObject var model: HeadroomModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -48,7 +48,7 @@ struct HeaderView: View {
 }
 
 private struct StatsRow: View {
-    let model: HeadroomModel
+    @ObservedObject var model: HeadroomModel
 
     var body: some View {
         HStack(spacing: 6) {
@@ -105,7 +105,7 @@ private struct Chip: View {
 }
 
 private struct RefreshButton: View {
-    let model: HeadroomModel
+    @ObservedObject var model: HeadroomModel
 
     var body: some View {
         Button {
@@ -123,7 +123,7 @@ private struct RefreshButton: View {
             .frame(width: 24, height: 24)
         }
         .buttonStyle(.borderless)
-        .focusEffectDisabled()
+        .hidesFocusEffect()
         .disabled(model.isRefreshing)
         .keyboardShortcut("r")
         .help("Refresh usage (⌘R)")

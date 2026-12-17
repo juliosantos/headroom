@@ -2,7 +2,7 @@ import HeadroomCore
 import SwiftUI
 
 struct HeadroomRootView: View {
-    let model: HeadroomModel
+    @ObservedObject var model: HeadroomModel
 
     var body: some View {
         VStack(spacing: 0) {
@@ -36,5 +36,17 @@ struct Separator: View {
         Rectangle()
             .fill(.separator)
             .frame(height: Metrics.separatorHeight)
+    }
+}
+
+extension View {
+    /// `focusEffectDisabled` needs macOS 14. Ventura keeps its default focus ring.
+    @ViewBuilder
+    func hidesFocusEffect() -> some View {
+        if #available(macOS 14, *) {
+            focusEffectDisabled()
+        } else {
+            self
+        }
     }
 }

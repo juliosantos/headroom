@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "Headroom",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v13)],
     products: [
         .executable(name: "Headroom", targets: ["Headroom"]),
     ],

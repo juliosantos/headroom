@@ -2,7 +2,7 @@ import HeadroomCore
 import SwiftUI
 
 struct MatrixView: View {
-    let model: HeadroomModel
+    @ObservedObject var model: HeadroomModel
 
     private static let col5hWidth: CGFloat = 66
     private static let col7dWidth: CGFloat = 68
@@ -158,7 +158,7 @@ private struct SeatRowView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(SeatRowButtonStyle(isFocused: isFocused, hovering: hovering))
-        .focusEffectDisabled()
+        .hidesFocusEffect()
         .onHover { hovering = $0 }
         .padding(.horizontal, 8)
         .help(tooltipText)
