@@ -185,6 +185,68 @@ struct HeadroomConfigTests {
         #expect(QuotaParsers.parseISOTimestamp("not-a-timestamp") == nil)
     }
 
+    @Test("Claude reading is read again once its reset passes, even when the cache is recent")
+    @MainActor
+    func claudeRereadsAfterReset() async throws {
+        let fm = FileManager.default
+        let fakeHome = fm.temporaryDirectory.appendingPathComponent("headroom-claude-reset-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: fakeHome) }
+
+        let statusDir = fakeHome.appendingPathComponent(".cache/claude/statusline")
+        try fm.createDirectory(at: statusDir, withIntermediateDirectories: true)
+        try fm.createDirectory(at: fakeHome.appendingPathComponent(".claude-test"), withIntermediateDirectories: true)
+
+        // A one-minute-old reading whose 5-hour window reset 30 seconds ago.
+        let now = Date().timeIntervalSince1970
+        let liveURL = statusDir.appendingPathComponent(".claude-test.live.json")
+        let cached = """
+        {"rate_limits":{"five_hour":{"used_percentage":40,"resets_at":\(Int(now - 30))},\
+        "seven_day":{"used_percentage":20,"resets_at":\(Int(now + 3 * 86_400))}}}
+        """
+        try Data(cached.utf8).write(to: liveURL)
+        try fm.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -60)], ofItemAtPath: liveURL.path)
+
+        let fmt = DateFormatter()
+        fmt.locale = Locale(identifier: "en_US_POSIX")
+        fmt.timeZone = TimeZone(identifier: "UTC")
+        fmt.dateFormat = "MMM d 'at' h:mma"
+        let sessionReset = fmt.string(from: Date(timeIntervalSinceNow: 5 * 3600 - 120)).lowercased()
+        let weekReset = fmt.string(from: Date(timeIntervalSinceNow: 3 * 86_400)).lowercased()
+
+        let invokedMarker = fakeHome.appendingPathComponent("claude-invoked")
+        let fakeBin = fakeHome.appendingPathComponent("fake-claude.sh")
+        let script = """
+        #!/bin/sh
+        touch "\(invokedMarker.path)"
+        echo 'Current session: 3% used · 2m of 5h · resets \(sessionReset) (UTC)'
+        echo 'Current week (all models): 21% used · day 4 of 7 · resets \(weekReset) (UTC)'
+        """
+        try Data(script.utf8).write(to: fakeBin)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fakeBin.path)
+
+        let cfg = HeadroomConfig(
+            staleAfterSeconds: 600,
+            autoDiscover: false,
+            subscriptions: [
+                SubscriptionEntry(id: "claude-test", vendor: .claude, configDir: "~/.claude-test", binary: fakeBin.path),
+            ]
+        )
+        try cfg.save(to: HeadroomConfig.defaultConfigURL(home: fakeHome))
+
+        let env = NativeQuotaEnvironment(homeURL: fakeHome, statusCacheDir: statusDir, allowLiveCLI: true)
+        let seat = try #require(await env.collect(forceLive: false).first { $0.id == "claude-test" })
+        #expect(fm.fileExists(atPath: invokedMarker.path))
+        #expect(seat.window5h?.used == 3)
+        #expect(seat.window5h?.rolled == false)
+        #expect(seat.window7d?.used == 21)
+
+        // The new reading's resets are still ahead, so the next refresh uses the cache.
+        try fm.removeItem(at: invokedMarker)
+        let cachedSeat = try #require(await env.collect(forceLive: false).first { $0.id == "claude-test" })
+        #expect(!fm.fileExists(atPath: invokedMarker.path))
+        #expect(cachedSeat.window5h?.used == 3)
+    }
+
     private static func utcISOString(offsetSeconds: TimeInterval) -> String {
         let fmt = DateFormatter()
         fmt.locale = Locale(identifier: "en_US_POSIX")

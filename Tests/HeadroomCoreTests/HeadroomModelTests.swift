@@ -41,6 +41,25 @@ struct HeadroomModelTests {
         #expect(events.last == .closed)
     }
 
+    @Test("Wakes just after the next known reset, ignoring rolled-over and passed windows")
+    func nextResetWake() {
+        let now: TimeInterval = 1_800_000_000
+        let readings = [
+            SeatReading(id: "claude", vendor: .claude, name: "claude", subtitle: "", windows: [
+                QuotaWindow(used: 10, lengthHours: 5, resetsAt: now + 3600),
+                QuotaWindow(used: 30, lengthHours: 168, resetsAt: now + 86_400),
+            ], command: "claude"),
+            SeatReading(id: "codex", vendor: .codex, name: "codex", subtitle: "", windows: [
+                QuotaWindow(used: 0, lengthHours: 5, resetsAt: now + 600, rolled: true),
+                QuotaWindow(used: 0, lengthHours: 5, resetsAt: nil),
+                QuotaWindow(used: 50, lengthHours: 168, resetsAt: now - 10),
+            ], command: "codex"),
+        ]
+        #expect(HeadroomModel.nextResetWake(readings: readings, now: now) == now + 3600 + HeadroomModel.resetWakeDelay)
+        #expect(HeadroomModel.nextResetWake(readings: [readings[1]], now: now) == nil)
+        #expect(HeadroomModel.nextResetWake(readings: [], now: now) == nil)
+    }
+
     @Test("Persists menu bar preferences to store")
     @MainActor
     func persistsPreferences() {

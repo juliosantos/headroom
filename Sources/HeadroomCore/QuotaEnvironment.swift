@@ -309,6 +309,12 @@ public final class DemoQuotaEnvironment: QuotaEnvironment, @unchecked Sendable {
 public struct NativeQuotaEnvironment: QuotaEnvironment {
     private static let liveFailureBackoffSeconds: TimeInterval = 180
 
+    /// True when a cached reading has a window whose reset already passed. The provider has started
+    /// a new window since then, so the reading is out of date however recent it is.
+    static func hasPassedReset(_ windows: [QuotaWindow]) -> Bool {
+        windows.contains(where: \.rolled)
+    }
+
     public let homeURL: URL
     public let statusCacheDir: URL
     public let liveTimeoutSeconds: TimeInterval
@@ -673,7 +679,8 @@ public struct NativeQuotaEnvironment: QuotaEnvironment {
             }
         }
 
-        let needsLive = allowLive && (forceLive || (best == nil) || ((best?.age ?? .infinity) > staleAfter))
+        let resetPassed = Self.hasPassedReset(best?.limits.windows ?? [])
+        let needsLive = allowLive && (forceLive || (best == nil) || resetPassed || ((best?.age ?? .infinity) > staleAfter))
         let failedRecently = !forceLive && fileAge(failedURL, now: now) < Self.liveFailureBackoffSeconds
         if needsLive && !failedRecently {
             if let liveLimits = runClaudeLiveUsage(seatID: seatID, dirURL: dirURL, binaryOverride: binaryOverride, now: now) {
@@ -821,7 +828,8 @@ public struct NativeQuotaEnvironment: QuotaEnvironment {
         readings.sort { $0.timestamp < $1.timestamp }
 
         let latestAge = readings.last.map { max(0, now - $0.timestamp) } ?? .infinity
-        let needsLive = allowLive && (forceLive || readings.isEmpty || latestAge > staleAfter)
+        let latestWindows = readings.reversed().first(where: { !$0.windows.isEmpty })?.windows ?? []
+        let needsLive = allowLive && (forceLive || readings.isEmpty || Self.hasPassedReset(latestWindows) || latestAge > staleAfter)
         let failedRecently = !forceLive && fileAge(failedURL, now: now) < Self.liveFailureBackoffSeconds
         if needsLive && !failedRecently, let bin = codexBin {
             let isDefault = codexDir.standardizedFileURL == homeURL.appendingPathComponent(".codex").standardizedFileURL
@@ -1027,7 +1035,8 @@ public struct NativeQuotaEnvironment: QuotaEnvironment {
         var age = fileAge(cacheURL, now: now)
         let failedRecently = !forceLive && fileAge(failedURL, now: now) < Self.liveFailureBackoffSeconds
 
-        if !forceLive, age < cacheTTL, let cached = try? String(contentsOf: cacheURL, encoding: .utf8), cached.contains("Remaining") {
+        if !forceLive, age < cacheTTL, let cached = try? String(contentsOf: cacheURL, encoding: .utf8), cached.contains("Remaining"),
+           !Self.hasPassedReset(QuotaParsers.parseAgyQuotaTSV(cached, now: now).flatMap(\.windows)) {
             tsv = cached
         } else if allowLive, !failedRecently, let bin = binaryPath {
             var env = standardEnvironment()

@@ -78,6 +78,7 @@ public final class HeadroomModel {
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var speedTask: Task<Void, Never>?
     @ObservationIgnored private var backgroundTask: Task<Void, Never>?
+    @ObservationIgnored private var resetWakeTask: Task<Void, Never>?
     @ObservationIgnored private var bannerTask: Task<Void, Never>?
     @ObservationIgnored private var lastSpeedSyncAt: TimeInterval = 0
     @ObservationIgnored private let speedSyncTTL: TimeInterval = 300
@@ -296,6 +297,7 @@ public final class HeadroomModel {
                 self.hasCollected = true
                 self.isRefreshing = false
                 self.exportIfConfigured()
+                self.scheduleResetWake()
                 if self.isOpen && (next.seats.count != oldCount || self.vendorGroups.count != oldGroups) {
                     self.onPanelEvent?(.sizeChanged)
                 }
@@ -501,9 +503,38 @@ public final class HeadroomModel {
         }
     }
 
+    /// How long to wait after a limit resets before reading it again, so the provider has rolled it over.
+    public nonisolated static let resetWakeDelay: TimeInterval = 20
+
+    /// When to refresh next so a limit that just reset is read again right away, rather than at the
+    /// next background tick. Ignores windows that already rolled over: their reset time is only an estimate.
+    public nonisolated static func nextResetWake(readings: [SeatReading], now: TimeInterval) -> TimeInterval? {
+        readings
+            .flatMap(\.windows)
+            .compactMap { $0.rolled ? nil : $0.resetsAt }
+            .filter { $0 > now }
+            .min()
+            .map { $0 + resetWakeDelay }
+    }
+
+    private func scheduleResetWake() {
+        resetWakeTask?.cancel()
+        resetWakeTask = nil
+        guard preferences.refreshCadence != .manual else { return }
+        let now = environment.now()
+        guard let wake = Self.nextResetWake(readings: allReadings, now: now) else { return }
+        let delay = wake - now
+        resetWakeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+            self?.refresh(forceLive: false)
+        }
+    }
+
     private func rescheduleBackgroundTimer() {
         backgroundTask?.cancel()
         backgroundTask = nil
+        scheduleResetWake()
         let seconds = preferences.refreshCadence.rawValue
         guard seconds > 0 else { return }
         backgroundTask = Task { [weak self] in
