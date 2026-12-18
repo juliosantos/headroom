@@ -127,7 +127,7 @@ public struct ExportWindow: Encodable, Sendable {
     public let lengthHours: Double
     public let resetsAt: TimeInterval?
     public let rolled: Bool
-    /// False for an idle 5-hour window (shown as "—" in the panel).
+    /// False for a 5-hour window that hasn't started (shown as unused, "not started", in the panel).
     public let active: Bool
 
     init(_ w: QuotaWindow) {

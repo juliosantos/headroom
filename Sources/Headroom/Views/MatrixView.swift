@@ -169,7 +169,9 @@ private struct SeatRowView: View {
 
     @ViewBuilder
     private func windowCell(_ window: QuotaWindow?, isShort: Bool, reserved: Bool) -> some View {
-        if let window, !isShort || window.isActiveShortWindow {
+        if let window {
+            // A 5-hour window that hasn't started has nothing used and no reset time until first use.
+            let idle = isShort && !window.isActiveShortWindow
             let shown = displayMode.displayPercent(fromUsed: window.used)
             HStack(spacing: 6) {
                 RingGaugeView(
@@ -183,9 +185,11 @@ private struct SeatRowView: View {
                     Text("\(Int(shown.rounded()))%")
                         .font(.system(size: 11, weight: .semibold).monospacedDigit())
                         .foregroundStyle(.primary)
-                    Text(UsageFormatting.countdown(until: window.resetsAt, now: now))
+                    Text(idle ? "not started" : UsageFormatting.countdown(until: window.resetsAt, now: now))
                         .font(.system(size: 9).monospacedDigit())
                         .foregroundStyle(HeadroomPalette.caption)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
             }
         } else {
@@ -206,9 +210,10 @@ private struct SeatRowView: View {
     private var accessibilitySummary: String {
         var parts: [String] = []
         let label = displayMode.shortLabel
-        if let w5 = seat.reading.window5h, w5.isActiveShortWindow {
+        if let w5 = seat.reading.window5h {
+            let idle = !w5.isActiveShortWindow
             let pct = Int(displayMode.displayPercent(fromUsed: w5.used).rounded())
-            parts.append("5-hour \(pct) percent \(label)")
+            parts.append("5-hour \(pct) percent \(label)\(idle ? ", not started" : "")")
         }
         if let w7 = seat.reading.window7d {
             let pct = Int(displayMode.displayPercent(fromUsed: w7.used).rounded())

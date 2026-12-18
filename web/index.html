@@ -133,7 +133,6 @@
   .reset { text-align: right; display: flex; align-items: baseline; flex-wrap: wrap; justify-content: flex-end; gap: 0 6px; }
   .reset .in { font-weight: 600; font-size: 14px; }
   .reset .at { min-width: 102px; color: var(--caption); font-size: 13px; }
-  .idle { color: var(--faint); }
   .note { margin-top: 3px; font-size: 13px; color: var(--faint); }
   .empty { color: var(--faint); text-align: center; padding: 40px 0; }
   .credits { grid-template-columns: var(--ring) auto 1fr; }
@@ -259,8 +258,10 @@
   function windowRow(w, label, reserved, now) {
     if (!w) return "";
     if (!w.active) {
-      return `<div class="win">${ring(null)}<div class="label">${label}</div><div class="pct idle">—</div>
-        <div class="reset"><div class="at">idle</div></div></div>`;
+      // A 5-hour window that hasn't started has nothing used and no reset time until first use.
+      return `<div class="win">${ring(0, reserved)}<div class="label">${label}</div>
+        <div class="pct">${mode === "left" ? 100 : 0}%<small>${mode}</small></div>
+        <div class="reset"><div class="at">not started</div></div></div>`;
     }
     const used = w.rolled ? 0 : w.used;
     const shown = Math.round(mode === "left" ? 100 - used : used);

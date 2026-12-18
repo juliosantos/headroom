@@ -33,7 +33,7 @@ Headroom scores each subscription by how much of its 7-day window will go unused
 
 | | |
 |---|---|
-| **Compact matrix** | Aligned `SUBSCRIPTION`, `5-HOUR`, `7-DAY`, and `HEADROOM` columns with thin ring gauges (`% used`) and reset countdowns. Inactive 5-hour windows collapse to `—`. |
+| **Compact matrix** | Aligned `SUBSCRIPTION`, `5-HOUR`, `7-DAY`, and `HEADROOM` columns with thin ring gauges (`% used`) and reset countdowns. A 5-hour window that hasn't started shows `0%` and *not started*. |
 | **Always-on menu bar modes** | Pick **Vendor Rings** (default, 24 pt tall with provider logos), **2x2 Micro Rings** (16 pt single-icon footprint), **Single Concentric** (Wi-Fi width), or **Ring + Best %**, in semantic colors (green/blue/amber/red) or macOS monochrome template. |
 | **Multi-account discovery** | Auto-discovers `~/.claude` and `~/.claude-*` profiles, `~/.codex`, and `agy` / `~/.agy-*` profiles. |
 | **Zero Keychain prompts** | Reads passive local caches first (`~/.cache/claude/statusline/*.json`, `~/.codex/sessions/**/*.jsonl`, `~/.cache/claude/agy*-quota.tsv`) and falls back to zero-token CLI reads (`claude -p /usage`, `codex app-server`, `agy -p /quota`) when stale, right after a limit resets, or on `⌘R`. |
