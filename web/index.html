@@ -72,15 +72,19 @@
     -webkit-font-smoothing: antialiased;
   }
   main {
+    --row: 35px;
+    --ring: 25px;
+    --pad: 11px;
+    --gap: 10px;
     max-width: 520px;
     margin: 0 auto;
-    padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 28px);
+    padding: calc(env(safe-area-inset-top) + var(--gap)) 12px calc(env(safe-area-inset-bottom) + var(--gap));
   }
-  header { margin-bottom: 10px; }
-  h1 { font-size: 26px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
+  header { margin: 0 2px var(--gap); }
+  h1 { font-size: 23px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
   h1 b { color: var(--green); font-weight: 700; }
-  .meta { margin-top: 4px; font-size: 13px; color: var(--faint); }
-  .controls { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+  .meta { margin-top: 2px; font-size: 13px; color: var(--faint); }
+  .controls { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
   #refresh {
     display: inline-flex; gap: 6px; align-items: center; justify-content: center;
     min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px;
@@ -93,49 +97,64 @@
     #refresh:disabled svg { animation: spin 1s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
   }
-  .seg { display: inline-flex; background: var(--seg-bg); border-radius: 9px; padding: 2px; flex: none; margin-top: 2px; }
+  .seg { display: inline-flex; background: var(--seg-bg); border-radius: 10px; padding: 3px; flex: none; }
   .seg button {
-    border: 0; background: none; color: var(--caption); font: 600 13px/1 inherit; font-family: inherit;
-    padding: 7px 11px; border-radius: 7px; cursor: pointer;
+    border: 0; background: none; color: var(--caption); font: inherit; font-size: 14px; font-weight: 600;
+    padding: 0 14px; min-height: 36px; border-radius: 8px; cursor: pointer;
   }
   .seg button[aria-pressed="true"] { background: var(--seg-on); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
   .warn {
     background: var(--warn-bg); color: var(--warn-text); border-radius: 12px;
     padding: 10px 12px; font-size: 14px; margin-bottom: 12px;
   }
-  .cards { display: grid; gap: 10px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 14px 12px; }
-  .top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-  .logo { width: 34px; height: 34px; border-radius: 50%; background: #000; display: grid; place-items: center; flex: none; }
-  .logo img { width: 22px; height: 22px; display: block; }
-  .who { min-width: 0; flex: 1; }
-  .name { font-weight: 650; font-size: 16px; }
-  .sub { color: var(--faint); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pill { flex: none; font-weight: 700; font-size: 13px; padding: 5px 9px; border-radius: 999px; }
+  .cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: var(--pad) 12px; }
+  .top { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .logo { width: 26px; height: 26px; border-radius: 50%; background: #000; display: grid; place-items: center; flex: none; }
+  .logo img { width: 17px; height: 17px; display: block; }
+  .who { min-width: 0; flex: 1; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; overflow-wrap: anywhere; }
+  .name { font-weight: 650; font-size: 17px; }
+  .sub { color: var(--faint); font-size: 13px; }
+  .pill { flex: none; font-weight: 700; font-size: 13px; padding: 3px 9px; border-radius: 999px; }
   .pill.best { color: var(--green); background: var(--best-bg); }
   .pill.pos { color: var(--blue); background: var(--pos-bg); }
   .pill.neg { color: var(--red); background: var(--neg-bg); }
   .pill.neutral { color: var(--caption); background: var(--neutral-bg); }
-  .win { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; padding: 7px 0; }
+  .win {
+    display: grid; align-items: center; min-height: var(--row);
+    grid-template-columns: var(--ring) 54px 76px 1fr; column-gap: 8px;
+  }
   .win + .win { border-top: 1px solid var(--line); }
-  .ring { width: 40px; height: 40px; display: block; }
+  .ring, .glyph { width: var(--ring); height: var(--ring); display: block; }
   .ring .trk { stroke: var(--track); }
-  .label { font-size: 13px; color: var(--caption); }
-  .pct { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
-  .pct small { font-size: 13px; font-weight: 500; color: var(--faint); margin-left: 3px; }
-  .reset { text-align: right; }
-  .reset .in { font-weight: 600; font-size: 15px; }
-  .reset .at { color: var(--faint); font-size: 13px; }
+  .label { font-size: 14px; color: var(--caption); }
+  .pct { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
+  .pct small { font-size: 12px; font-weight: 500; color: var(--faint); margin-left: 3px; }
+  .reset { text-align: right; display: flex; align-items: baseline; flex-wrap: wrap; justify-content: flex-end; gap: 0 6px; }
+  .reset .in { font-weight: 600; font-size: 14px; }
+  .reset .at { min-width: 102px; color: var(--caption); font-size: 13px; }
   .idle { color: var(--faint); }
-  .note { margin-top: 6px; font-size: 13px; color: var(--caption); }
+  .note { margin-top: 3px; font-size: 13px; color: var(--faint); }
   .empty { color: var(--faint); text-align: center; padding: 40px 0; }
-  .glyph { width: 40px; height: 40px; display: grid; place-items: center; color: var(--green); }
+  .credits { grid-template-columns: var(--ring) auto 1fr; }
+  .credits strong { color: var(--text); font-size: 15px; margin-left: 4px; }
+  .glyph { display: grid; place-items: center; color: var(--green); }
   .glyph.none { color: var(--faint); }
-  .glyph svg { width: 22px; height: 22px; }
-  .pct.none { color: var(--faint); font-weight: 600; }
-  .reset .exp + .exp { margin-top: 2px; }
-  .reset .exp.soon .in, .reset .exp.soon .at { color: var(--amber); }
-  footer { margin-top: 16px; font-size: 12px; color: var(--faint); text-align: center; }
+  .glyph svg { width: 85%; height: 85%; }
+  .reset.soon .in, .reset.soon .at { color: var(--amber); }
+  footer { margin-top: var(--gap); font-size: 12px; color: var(--faint); text-align: center; white-space: pre-line; }
+  @media (max-width: 405px) {
+    .card { padding-inline: 9px; }
+    .win:not(.credits) { grid-template-columns: var(--ring) 46px 70px 1fr; column-gap: 5px; }
+    .label, .reset .in { font-size: 13px; }
+    .reset .at { min-width: 94px; font-size: 12px; }
+    .pct { font-size: 16px; }
+  }
+  main[data-spacing="medium"] { --row: 31px; --pad: 9px; --gap: 8px; --ring: 23px; }
+  main[data-spacing="small"] { --row: 28px; --pad: 7px; --gap: 6px; --ring: 21px; }
+  main[data-spacing="minimal"] { --row: 24px; --pad: 5px; --gap: 4px; --ring: 19px; }
+  main[data-spacing="minimal"] :is(.top, .note) { margin-block: 0; }
+  main[data-spacing="minimal"] .note { font-size: 12px; }
 </style>
 </head>
 <body>
@@ -179,7 +198,7 @@
 
   function countdown(resetsAt, now) {
     if (resetsAt == null) return "—";
-    const s = Math.floor(resetsAt - now);
+    const s = resetsAt - now;
     if (s <= 0) return "now";
     if (s < 3600) return `${Math.max(1, Math.floor(s / 60))}m`;
     if (s < 86400) {
@@ -202,7 +221,6 @@
     const diff = Math.round((day - today) / 86400000);
     const t = timeFmt.format(d);
     if (diff <= 0) return `today ${t}`;
-    if (diff === 1) return `tomorrow ${t}`;
     if (diff < 7) return `${dayFmt.format(d)} ${t}`;
     return `${dateFmt.format(d)} ${t}`;
   }
@@ -241,17 +259,18 @@
   function windowRow(w, label, reserved, now) {
     if (!w) return "";
     if (!w.active) {
-      return `<div class="win">${ring(null)}<div><div class="label">${label}</div><div class="pct idle">—</div></div>
+      return `<div class="win">${ring(null)}<div class="label">${label}</div><div class="pct idle">—</div>
         <div class="reset"><div class="at">idle</div></div></div>`;
     }
     const used = w.rolled ? 0 : w.used;
     const shown = Math.round(mode === "left" ? 100 - used : used);
     const at = resetAt(w.resetsAt);
+    const remaining = w.resetsAt > now ? `in ${countdown(w.resetsAt, now)}` : "now";
     return `<div class="win">${ring(used, reserved)}
-      <div><div class="label">${label}</div><div class="pct">${shown}%<small>${mode}</small></div></div>
+      <div class="label">${label}</div><div class="pct">${shown}%<small>${mode}</small></div>
       <div class="reset">${w.resetsAt == null
         ? `<div class="at">reset time unknown</div>`
-        : `<div class="in">in ${countdown(w.resetsAt, now)}</div><div class="at">${esc(at)}</div>`}</div>
+        : `<div class="in">${remaining}</div><div class="at">${esc(at)}</div>`}</div>
     </div>`;
   }
 
@@ -269,6 +288,17 @@
 
   function order(seats) {
     return [...seats].sort((a, b) => byName.compare(a.name, b.name) || byName.compare(a.id, b.id));
+  }
+
+  // Keep the most generous spacing that fits the current rows and safe area.
+  // If even the smallest layout overflows, leave the page scrollable.
+  function fitDashboard() {
+    const main = document.querySelector("main");
+    const height = document.documentElement.clientHeight;
+    for (const spacing of ["normal", "medium", "small", "minimal"]) {
+      main.dataset.spacing = spacing;
+      if (main.offsetHeight <= height) break;
+    }
   }
 
   function render() {
@@ -318,7 +348,8 @@
 
     const checked = data.resetCreditsCheckedAt;
     $("foot").textContent = `Score = weekly % left − ${data.dailyPacePct}% × days until reset`
-      + (checked ? ` · Resets checked ${ago(now - checked)}` : "");
+      + (checked ? `\nResets checked ${ago(now - checked)}` : "");
+    fitDashboard();
   }
 
   const RESET_GLYPH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -329,18 +360,18 @@
     if (!r) return "";
     if (r.aiCredits != null) {
       const none = !r.aiCredits;
-      return `<div class="win"><div class="glyph${none ? " none" : ""}">${RESET_GLYPH}</div>
-        <div><div class="label">AI credits</div><div class="pct${none ? " none" : ""}">${esc(r.aiCredits.toLocaleString())}</div></div>
+      return `<div class="win credits"><div class="glyph${none ? " none" : ""}">${RESET_GLYPH}</div>
+        <div class="label">AI credits <strong>${esc(r.aiCredits.toLocaleString())}</strong></div>
         <div class="reset"><div class="at">no limit resets</div></div></div>`;
     }
     const left = (r.resets || []).filter((e) => e == null || e > now);
     const n = left.length;
     const expiries = left.map((e) => e == null
-      ? `<div class="exp"><div class="at">never expires</div></div>`
-      : `<div class="exp${e - now < 86400 ? " soon" : ""}"><div class="in">expires in ${countdown(e, now)}</div><div class="at">${esc(resetAt(e))}</div></div>`);
-    return `<div class="win"><div class="glyph${n ? "" : " none"}">${RESET_GLYPH}</div>
-      <div><div class="label">Limit resets</div><div class="pct${n ? "" : " none"}">${n || "None"}</div></div>
-      <div class="reset">${expiries.join("")}</div></div>`;
+      ? `<div class="reset"><div class="at">never expires</div></div>`
+      : `<div class="reset${e - now < 86400 ? " soon" : ""}"><div class="in">expires in ${countdown(e, now)}</div><div class="at">${esc(resetAt(e))}</div></div>`);
+    return `<div class="win credits"><div class="glyph${n ? "" : " none"}">${RESET_GLYPH}</div>
+      <div class="label">Limit resets <strong>${n || "None"}</strong></div>
+      <div>${expiries.join("")}</div></div>`;
   }
 
   async function load(manual = false) {
@@ -386,6 +417,7 @@
     render();
   }));
   $("refresh").addEventListener("click", () => load(true));
+  window.addEventListener("resize", fitDashboard);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
   setInterval(() => { if (!document.hidden) load(); }, POLL_MS);
   setInterval(() => { if (!document.hidden) render(); }, 15_000);
